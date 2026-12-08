@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="AJIR">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#0E2436"/>
+  <!-- Lettre A vectorisee facon Lora Bold (blanc) -->
+  <path fill="#FFFFFF" d="M30.1 13.5 L34.4 13.5 L45.6 43.4 C46.1 44.7 46.8 45.2 48.4 45.4 L48.4 47.0 L36.6 47.0 L36.6 45.4 C38.7 45.2 39.4 44.6 38.9 43.1 L36.5 36.2 L25.6 36.2 L23.2 42.9 C22.6 44.6 23.4 45.2 25.8 45.4 L25.8 47.0 L16.2 47.0 L16.2 45.4 C18.0 45.1 18.8 44.5 19.4 42.9 L30.1 13.5 Z M31.1 20.4 L26.6 33.4 L35.5 33.4 L31.1 20.4 Z"/>
+  <!-- Ligne d'horizon et demi-disque soleil levant (Or du Sahel #B8862B) -->
+  <path fill="#B8862B" d="M22.5 48.5 A9.5 9.5 0 0 1 41.5 48.5 Z"/>
+  <path fill="none" stroke="#B8862B" stroke-width="2.2" stroke-linecap="round" d="M11 49.2 L53 49.2"/>
+</svg>

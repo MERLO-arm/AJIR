@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ajir-cameroun",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ajir-cameroun-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "ENVIRONMENT": "development",
+    "SITE_BASE_URL": "http://localhost:8787",
+    "CINETPAY_BASE_URL": "https://api.cinetpay.net",
+    "CINETPAY_SANDBOX_SIMULATOR": "true",
+    "EMAIL_PROVIDER": "console",
+    "GROQ_MODEL": "openai/gpt-oss-120b",
+    "MAX_ADMIN_USERS": "3",
+    "REQUIRE_ADMIN_2FA": "false"
+  }
+}

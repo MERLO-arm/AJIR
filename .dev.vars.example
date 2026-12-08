@@ -1,0 +1,19 @@
+# Secrets locaux Cloudflare Workers (ne jamais commiter .dev.vars)
+# Copiez ce fichier vers .dev.vars pour le developpement local.
+
+SESSION_SECRET=change-me-dev-session-secret-min-32-chars
+QR_SIGNING_SECRET=change-me-dev-qr-signing-secret-min-32-chars
+
+# CinetPay API 1.0 Aurore (laisser vide en mode simulateur local)
+CINETPAY_API_KEY=
+CINETPAY_API_PASSWORD=
+CINETPAY_SITE_ID=
+CINETPAY_SECRET_KEY=
+
+# Assistant IA Groq
+GROQ_API_KEY=
+
+# Envoi d'e-mails transactionnels (Resend ou Brevo quand EMAIL_PROVIDER != console)
+RESEND_API_KEY=
+BREVO_API_KEY=
+EMAIL_FROM=AJIR Cameroun <billetterie@ajir-cameroun.com>
