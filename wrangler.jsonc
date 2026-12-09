@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "ajir-cameroun-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "49934c3f-5052-40ab-b70d-8d4400994f2a",
       "migrations_dir": "migrations"
     }
   ],
@@ -32,7 +32,7 @@
   },
   "vars": {
     "ENVIRONMENT": "development",
-    "SITE_BASE_URL": "http://localhost:8787",
+    "SITE_BASE_URL": "https://ajir-cameroun.merlodassi36.workers.dev",
     "CINETPAY_BASE_URL": "https://api.cinetpay.net",
     "CINETPAY_SANDBOX_SIMULATOR": "true",
     "EMAIL_PROVIDER": "console",
