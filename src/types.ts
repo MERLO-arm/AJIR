@@ -265,6 +265,50 @@ export interface LaunchSubscriberRecord {
   created_at: number;
 }
 
+export type MembershipAgeBracket = "18-24" | "25-30" | "31-35" | "36-40" | "40+";
+export type MembershipResidenceZone = "CAMEROUN" | "DIASPORA";
+export type MembershipProfileType =
+  | "ETUDIANT"
+  | "JEUNE_ACTIF"
+  | "ENTREPRENEUR"
+  | "INVESTISSEUR"
+  | "MENTOR_EXPERT";
+export type MembershipEngagementType =
+  | "MEMBRE_ADHERENT"
+  | "BENEVOLE_POLE"
+  | "CLUB_UNIVERSITAIRE"
+  | "MENTOR_INTERVENANT";
+export type MembershipGradeCode = "EVEIL" | "BATISSEUR" | "INVESTISSEUR" | "LEADER";
+export type MembershipStatus = "NEW" | "REVIEWING" | "APPROVED" | "REJECTED";
+
+export interface MembershipApplicationRecord {
+  id: number;
+  reference: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  age_bracket: MembershipAgeBracket;
+  residence_zone: MembershipResidenceZone;
+  city_country: string;
+  profile_type: MembershipProfileType;
+  organization_sector: string;
+  linkedin_url: string;
+  engagement_type: MembershipEngagementType;
+  desired_grade: MembershipGradeCode;
+  interests_json: string;
+  preferred_pole: string;
+  motivation: string;
+  referral_source: string;
+  accepted_charter: number;
+  status: MembershipStatus;
+  admin_notes: string;
+  reviewed_by_id: number | null;
+  reviewed_by_username?: string | null;
+  created_at: number;
+  updated_at: number;
+}
+
 export interface PricingBreakdown {
   unit_price_xaf: number;
   quantity: number;

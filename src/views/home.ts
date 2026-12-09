@@ -1115,6 +1115,7 @@ export function renderHomePage(params: HomePageParams): string {
         <h4 class="text-xs font-raleway font-bold uppercase tracking-wider text-white pb-3 mb-4 border-b-2 border-[#B8862B]">Billetterie &amp; Accès</h4>
         <ul class="space-y-2.5 text-xs text-[#CBD5E1]">
           <li><a href="/billets/acheter/" class="hover:text-[#E3C58A] transition">&rsaquo; Réserver mon billet</a></li>
+          <li><a href="/rejoindre/" class="hover:text-[#E3C58A] transition">&rsaquo; Rejoindre AJIR (Adhésion)</a></li>
           <li><a href="/billets/retrouver/" class="hover:text-[#E3C58A] transition">&rsaquo; Retrouver mon billet PDF</a></li>
           <li><a href="/prelancement/" class="hover:text-[#E3C58A] transition">&rsaquo; Page Pré-lancement</a></li>
           <li><a href="/cgv/" class="hover:text-[#E3C58A] transition">&rsaquo; Conditions Générales de Vente</a></li>

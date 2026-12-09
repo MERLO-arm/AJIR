@@ -17,17 +17,39 @@ import {
   SPEAKERS,
 } from "../data/event";
 import { getClientIp, rateLimit, setFlash } from "../lib/auth";
+import { randomHex } from "../lib/crypto";
 import { getPublicCategoriesAvailability, getSiteConfig, logAudit } from "../lib/db";
-import { formatFcfa, sanitizeForbiddenWords } from "../lib/format";
+import { formatFcfa, normalizeCmPhone, sanitizeForbiddenWords } from "../lib/format";
+import {
+  ALLOWED_AGE_BRACKETS,
+  ALLOWED_ENGAGEMENT_TYPES,
+  ALLOWED_GRADES,
+  ALLOWED_LEVERS,
+  ALLOWED_POLES,
+  ALLOWED_PROFILE_TYPES,
+  ALLOWED_RESIDENCE_ZONES,
+  normalizeSafeHttpUrl,
+} from "../lib/membership";
 import type {
   AppContext,
   AppEnv,
   AppVariables,
+  MembershipAgeBracket,
+  MembershipApplicationRecord,
+  MembershipEngagementType,
+  MembershipGradeCode,
+  MembershipProfileType,
+  MembershipResidenceZone,
   PublicCategoryAvailability,
   SiteConfigRecord,
 } from "../types";
 import { renderHomePage, renderLegalPage, renderPrelaunchPage } from "../views/home";
 import { renderMinimalLayout, renderPublicLayout } from "../views/layout";
+import {
+  renderMembershipConfirmationPage,
+  renderMembershipFormPage,
+  type MembershipFormValues,
+} from "../views/membership";
 
 export const publicRoutes = new Hono<{
   Bindings: AppEnv;
@@ -240,6 +262,10 @@ function deterministicAiReply(
 
   if (/\b(krystal|douala|lieu|salle|hiali|adresse|ou|tenue|venir|apporter)\b/.test(q)) {
     return `L'événement se tient le samedi ${EVENT_META.date} (${EVENT_META.hours}) au ${EVENT_META.venueDetail}, à ${EVENT_META.city}.\nUne tenue professionnelle soignée est recommandée. Pensez à présenter votre e-billet PDF avec code QR (sur smartphone ou imprimé) et votre carte d'étudiant si vous détenez un Pass Université. Gel des listes fixé au ${EVENT_META.freezeDate}.`;
+  }
+
+  if (/\b(rejoindre|adhesion|adherer|devenir membre|integrer|benevole|club universitaire)\b/.test(q)) {
+    return `Pour rejoindre le mouvement AJIR Cameroun (membre adhérent, bénévole en pôle opérationnel, club universitaire ou mentor — distinct de la billetterie conférence), remplissez le formulaire officiel d'adhésion sur /rejoindre/ (ou /adhesion/).\nLe parcours membre s'articule en 4 grades (Éveil, Bâtisseur, Investisseur, Leader) autour des 3 piliers Capital, Savoir et Réseau. ${EVENT_META.signatureFr}`;
   }
 
   if (/\b(grade|eveil|batisseur|investisseur|leader|levier|pilier|sgi|mission|ajir|qui)\b/.test(q)) {
@@ -607,6 +633,351 @@ publicRoutes.get("/prelancement", handlePrelaunchGet);
 publicRoutes.get("/prelancement/", handlePrelaunchGet);
 publicRoutes.post("/prelancement", handlePrelaunchPost);
 publicRoutes.post("/prelancement/", handlePrelaunchPost);
+
+// ---------------------------------------------------------------------------
+// GET/POST /rejoindre & /adhesion — Shareable AJIR Movement Membership Form
+// ---------------------------------------------------------------------------
+function firstBodyStr(raw: unknown): string {
+  if (typeof raw === "string") return raw.trim();
+  if (Array.isArray(raw)) {
+    const first = raw.find((item) => typeof item === "string");
+    return typeof first === "string" ? first.trim() : "";
+  }
+  return "";
+}
+
+function allBodyStrings(raw: unknown): string[] {
+  if (typeof raw === "string") {
+    const t = raw.trim();
+    return t ? [t] : [];
+  }
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((item): item is string => typeof item === "string")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+async function handleMembershipGet(c: AppContext) {
+  const siteConfig = await resolveSiteConfig(c);
+  const csrfToken = c.get("csrfToken") ?? "";
+  const flash = c.get("flash") ?? null;
+
+  const content = renderMembershipFormPage({
+    csrfToken,
+    siteConfig,
+    siteBaseUrl: c.env.SITE_BASE_URL,
+    turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
+  });
+
+  const html = renderMinimalLayout({
+    title: `Rejoindre AJIR Cameroun — Formulaire officiel d'adhésion`,
+    description: `Formulaire officiel d'adhésion au mouvement AJIR Cameroun (${EVENT_META.fullName}). Membres, bénévoles, clubs universitaires et mentors.`,
+    content,
+    csrfToken,
+    flash,
+    extraHead: PUBLIC_ASSETS_HEAD,
+    darkSurface: false,
+  });
+
+  return c.html(html);
+}
+
+async function handleMembershipPost(c: AppContext) {
+  const siteConfig = await resolveSiteConfig(c);
+  const csrfToken = c.get("csrfToken") ?? "";
+
+  const renderFormError = (
+    errors: string[],
+    values: Partial<MembershipFormValues>,
+    statusCode: 400 | 429 = 400
+  ) => {
+    const content = renderMembershipFormPage({
+      csrfToken,
+      siteConfig,
+      siteBaseUrl: c.env.SITE_BASE_URL,
+      turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
+      values,
+      errors,
+    });
+    const html = renderMinimalLayout({
+      title: `Rejoindre AJIR Cameroun — Formulaire officiel d'adhésion`,
+      description: `Formulaire officiel d'adhésion au mouvement AJIR Cameroun (${EVENT_META.fullName}).`,
+      content,
+      csrfToken,
+      extraHead: PUBLIC_ASSETS_HEAD,
+      darkSurface: false,
+    });
+    return c.html(html, statusCode);
+  };
+
+  const rl = await rateLimit(c, "membership_join", 10, 60);
+  if (!rl.allowed) {
+    return renderFormError(
+      ["Trop de candidatures envoyées en peu de temps. Merci de patienter une minute avant de réessayer."],
+      {},
+      429
+    );
+  }
+
+  let body: Record<string, string | File | (string | File)[]>;
+  try {
+    body = await c.req.parseBody({ all: true });
+  } catch {
+    return renderFormError(["Format de formulaire invalide."], {}, 400);
+  }
+
+  // Honeypot anti-bot field: silent success without persisting to D1
+  const honeypot = firstBodyStr(body.website);
+  if (honeypot) {
+    await setFlash(
+      c,
+      "success",
+      "Merci, votre demande d'adhésion à AJIR Cameroun a bien été transmise."
+    );
+    return c.redirect("/rejoindre/", 303);
+  }
+
+  const firstName = firstBodyStr(body.first_name).slice(0, 80);
+  const lastName = firstBodyStr(body.last_name).slice(0, 80);
+  const email = normalizeEmail(firstBodyStr(body.email));
+  const rawPhone = firstBodyStr(body.phone).slice(0, 32);
+  const normalizedPhone = normalizeCmPhone(rawPhone);
+  const rawAge = firstBodyStr(body.age_bracket);
+  const rawZone = firstBodyStr(body.residence_zone).toUpperCase();
+  const cityCountry = firstBodyStr(body.city_country).slice(0, 120);
+  const rawProfile = firstBodyStr(body.profile_type).toUpperCase();
+  const organizationSector = firstBodyStr(body.organization_sector).slice(0, 160);
+  const rawLinkedin = firstBodyStr(body.linkedin_url).slice(0, 250);
+  const rawEngagement = firstBodyStr(body.engagement_type).toUpperCase();
+  const rawGrade = firstBodyStr(body.desired_grade).toUpperCase();
+  const rawInterests = allBodyStrings(body.interests).filter((x) => ALLOWED_LEVERS.has(x));
+  const rawPole = firstBodyStr(body.preferred_pole);
+  const preferredPole = ALLOWED_POLES.has(rawPole) ? rawPole : "";
+  const motivation = firstBodyStr(body.motivation).slice(0, 1500);
+  const referralSource = firstBodyStr(body.referral_source).slice(0, 120);
+  const acceptedCharter = ["1", "on", "true", "yes"].includes(
+    firstBodyStr(body.accepted_charter).toLowerCase()
+  );
+
+  const formValues: MembershipFormValues = {
+    first_name: firstName,
+    last_name: lastName,
+    email,
+    phone: rawPhone,
+    age_bracket: (ALLOWED_AGE_BRACKETS.has(rawAge) ? rawAge : "25-30") as MembershipAgeBracket,
+    residence_zone: (ALLOWED_RESIDENCE_ZONES.has(rawZone)
+      ? rawZone
+      : "CAMEROUN") as MembershipResidenceZone,
+    city_country: cityCountry,
+    profile_type: (ALLOWED_PROFILE_TYPES.has(rawProfile)
+      ? rawProfile
+      : "JEUNE_ACTIF") as MembershipProfileType,
+    organization_sector: organizationSector,
+    linkedin_url: rawLinkedin,
+    engagement_type: (ALLOWED_ENGAGEMENT_TYPES.has(rawEngagement)
+      ? rawEngagement
+      : "MEMBRE_ADHERENT") as MembershipEngagementType,
+    desired_grade: (ALLOWED_GRADES.has(rawGrade) ? rawGrade : "EVEIL") as MembershipGradeCode,
+    interests: rawInterests,
+    preferred_pole: preferredPole,
+    motivation,
+    referral_source: referralSource,
+    accepted_charter: acceptedCharter,
+  };
+
+  const turnstileOk = await verifyTurnstileIfConfigured(
+    c,
+    firstBodyStr(body["cf-turnstile-response"])
+  );
+  if (!turnstileOk) {
+    return renderFormError(
+      ["La vérification de sécurité anti-robot a échoué. Veuillez réessayer."],
+      formValues,
+      400
+    );
+  }
+
+  const errors: string[] = [];
+  if (firstName.length < 2) errors.push("Veuillez renseigner votre prénom (au moins 2 caractères).");
+  if (lastName.length < 2) errors.push("Veuillez renseigner votre nom (au moins 2 caractères).");
+  if (!isValidEmail(email)) errors.push("Veuillez saisir une adresse e-mail valide.");
+  const phoneDigits = normalizedPhone.replace(/\D/g, "");
+  if (phoneDigits.length < 8) {
+    errors.push("Veuillez renseigner un numéro de téléphone / WhatsApp valide.");
+  }
+  if (!ALLOWED_AGE_BRACKETS.has(rawAge)) {
+    errors.push("Veuillez sélectionner une tranche d'âge valide.");
+  }
+  if (!ALLOWED_RESIDENCE_ZONES.has(rawZone)) {
+    errors.push("Veuillez indiquer votre zone de résidence (Cameroun ou Diaspora).");
+  }
+  if (cityCountry.length < 2) {
+    errors.push("Veuillez préciser votre ville et pays de résidence.");
+  }
+  if (!ALLOWED_PROFILE_TYPES.has(rawProfile)) {
+    errors.push("Veuillez sélectionner votre situation actuelle.");
+  }
+  if (!ALLOWED_ENGAGEMENT_TYPES.has(rawEngagement)) {
+    errors.push("Veuillez choisir votre mode d'engagement au sein d'AJIR.");
+  }
+  if (!ALLOWED_GRADES.has(rawGrade)) {
+    errors.push("Veuillez sélectionner le grade membre souhaité.");
+  }
+
+  let safeLinkedin = "";
+  if (rawLinkedin) {
+    const parsedUrl = normalizeSafeHttpUrl(rawLinkedin);
+    if (parsedUrl === null) {
+      errors.push("Le lien LinkedIn ou site web saisi n'est pas une adresse web valide.");
+    } else {
+      safeLinkedin = parsedUrl;
+    }
+  }
+
+  if (motivation.length < 20) {
+    errors.push(
+      "Veuillez détailler brièvement votre motivation pour rejoindre AJIR (au moins 20 caractères)."
+    );
+  }
+  if (!acceptedCharter) {
+    errors.push(
+      "Vous devez adhérer aux valeurs et au principe fondateur d'AJIR Cameroun pour soumettre votre candidature."
+    );
+  }
+
+  if (errors.length > 0) {
+    return renderFormError(errors, formValues, 400);
+  }
+
+  const nowMs = Date.now();
+  const interestsJson = JSON.stringify(rawInterests);
+  let inserted: MembershipApplicationRecord | null = null;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const reference = `AJIR-ADH-${randomHex(4).toUpperCase()}`;
+    try {
+      const res = await c.env.DB.prepare(
+        `INSERT INTO membership_applications (
+          reference, first_name, last_name, email, phone,
+          age_bracket, residence_zone, city_country, profile_type,
+          organization_sector, linkedin_url, engagement_type, desired_grade,
+          interests_json, preferred_pole, motivation, referral_source,
+          accepted_charter, status, admin_notes, reviewed_by_id,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'NEW', '', NULL, ?, ?)`
+      )
+        .bind(
+          reference,
+          firstName,
+          lastName,
+          email,
+          normalizedPhone,
+          formValues.age_bracket,
+          formValues.residence_zone,
+          cityCountry,
+          formValues.profile_type,
+          organizationSector,
+          safeLinkedin,
+          formValues.engagement_type,
+          formValues.desired_grade,
+          interestsJson,
+          preferredPole,
+          motivation,
+          referralSource,
+          nowMs,
+          nowMs
+        )
+        .run();
+
+      const id = Number(res.meta?.last_row_id ?? 0);
+      inserted = {
+        id,
+        reference,
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone: normalizedPhone,
+        age_bracket: formValues.age_bracket,
+        residence_zone: formValues.residence_zone,
+        city_country: cityCountry,
+        profile_type: formValues.profile_type,
+        organization_sector: organizationSector,
+        linkedin_url: safeLinkedin,
+        engagement_type: formValues.engagement_type,
+        desired_grade: formValues.desired_grade,
+        interests_json: interestsJson,
+        preferred_pole: preferredPole,
+        motivation,
+        referral_source: referralSource,
+        accepted_charter: 1,
+        status: "NEW",
+        admin_notes: "",
+        reviewed_by_id: null,
+        created_at: nowMs,
+        updated_at: nowMs,
+      };
+      break;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes("UNIQUE") || attempt === 2) {
+        throw err;
+      }
+    }
+  }
+
+  if (!inserted) {
+    return renderFormError(
+      ["Une erreur temporaire s'est produite lors de l'enregistrement. Veuillez réessayer."],
+      formValues,
+      400
+    );
+  }
+
+  await logAudit(c.env.DB, {
+    actorId: null,
+    action: "MEMBERSHIP_APPLICATION_SUBMITTED",
+    targetType: "membership_application",
+    targetId: inserted.reference,
+    details: {
+      engagement_type: inserted.engagement_type,
+      desired_grade: inserted.desired_grade,
+      residence_zone: inserted.residence_zone,
+      profile_type: inserted.profile_type,
+    },
+    ipAddress: getClientIp(c),
+    nowMs,
+  });
+
+  const confirmContent = renderMembershipConfirmationPage({
+    application: inserted,
+    siteConfig,
+    siteBaseUrl: c.env.SITE_BASE_URL,
+  });
+
+  const confirmHtml = renderMinimalLayout({
+    title: `Candidature enregistrée (${inserted.reference}) — AJIR Cameroun`,
+    description: `Confirmation de votre candidature d'adhésion au mouvement AJIR Cameroun.`,
+    content: confirmContent,
+    csrfToken,
+    extraHead: PUBLIC_ASSETS_HEAD,
+    darkSurface: false,
+  });
+
+  return c.html(confirmHtml, 200);
+}
+
+publicRoutes.get("/rejoindre", handleMembershipGet);
+publicRoutes.get("/rejoindre/", handleMembershipGet);
+publicRoutes.post("/rejoindre", handleMembershipPost);
+publicRoutes.post("/rejoindre/", handleMembershipPost);
+
+publicRoutes.get("/adhesion", handleMembershipGet);
+publicRoutes.get("/adhesion/", handleMembershipGet);
+publicRoutes.post("/adhesion", handleMembershipPost);
+publicRoutes.post("/adhesion/", handleMembershipPost);
 
 // ---------------------------------------------------------------------------
 // GET /cgv & GET /mentions-legales

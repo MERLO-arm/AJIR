@@ -299,6 +299,7 @@ async function resetTestDb(): Promise<void> {
     env.DB.prepare("DELETE FROM sessions"),
     env.DB.prepare("DELETE FROM rate_limits"),
     env.DB.prepare("DELETE FROM kv_cache"),
+    env.DB.prepare("DELETE FROM membership_applications"),
     env.DB.prepare("DELETE FROM launch_subscribers"),
     env.DB.prepare("DELETE FROM promo_code_categories"),
     env.DB.prepare("DELETE FROM promo_codes"),
@@ -1557,6 +1558,180 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
 
       const kvAfter = await env.DB.prepare("SELECT key FROM kv_cache WHERE key = 'expired-kv'").first();
       expect(kvAfter).toBeNull();
+    });
+
+    it("gère le formulaire public d'adhésion AJIR (/rejoindre/ & /adhesion/), le suivi Back-Office et l'export CSV protégé", async () => {
+      const client = new BrowserClient();
+
+      // 1. GET /rejoindre/ et /adhesion/ : 200, charte éditoriale respectée, zéro emoji ni mot interdit
+      const joinGet = await client.get("/rejoindre/");
+      expect(joinGet.status).toBe(200);
+      const joinHtml = await joinGet.text();
+      const joinText = stripHtmlTags(joinHtml);
+      expect(joinText).toContain("Rejoindre l'Alliance AJIR Cameroun");
+      expect(joinText).toContain("Adhésion au mouvement AJIR");
+      expect(joinText).toContain("Arrête d'attendre. AJIR.");
+      expect(joinText).not.toMatch(EMOJI_REGEX);
+      expect(joinText).not.toMatch(FORBIDDEN_WORDS_REGEX);
+      expect(joinHtml).not.toContain("remaining_seats");
+
+      const aliasGet = await client.get("/adhesion/");
+      expect(aliasGet.status).toBe(200);
+
+      // 2. POST sans CSRF -> 403
+      const noCsrf = await client.postForm(
+        "/rejoindre/",
+        {
+          first_name: "Test",
+          last_name: "Csrf",
+          email: "nocsrf@example.cm",
+        },
+        { csrf: false }
+      );
+      expect(noCsrf.status).toBe(403);
+
+      // 3. Honeypot rempli -> 303 silencieux sans insertion en base
+      const botRes = await client.postForm(
+        "/rejoindre/",
+        {
+          website: "https://spam.example",
+          first_name: "Bot",
+          last_name: "Spam",
+          email: "bot@example.cm",
+        },
+        { csrfViaFormField: true }
+      );
+      expect(botRes.status).toBe(303);
+      const botCount = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM membership_applications")
+        .first<{ cnt: number }>();
+      expect(botCount?.cnt).toBe(0);
+
+      // 4. Formulaire incomplet (motivation trop courte, charte non cochée) -> 400
+      const invalidRes = await client.postForm(
+        "/rejoindre/",
+        {
+          first_name: "Amina",
+          last_name: "Tchoumi",
+          email: "amina.tchoumi@example.cm",
+          phone: "690112233",
+          age_bracket: "25-30",
+          residence_zone: "CAMEROUN",
+          city_country: "Douala, Cameroun",
+          profile_type: "ENTREPRENEUR",
+          engagement_type: "MEMBRE_ADHERENT",
+          desired_grade: "BATISSEUR",
+          motivation: "Trop court",
+        },
+        { csrfViaFormField: true }
+      );
+      expect(invalidRes.status).toBe(400);
+      const invalidHtml = await invalidRes.text();
+      expect(invalidHtml).toContain("au moins 20 caractères");
+      expect(invalidHtml).toContain("adhérer aux valeurs");
+
+      // 5. Soumission valide avec préfixe formule dans organization_sector pour tester l'export CSV
+      const validRes = await client.postForm(
+        "/rejoindre/",
+        {
+          first_name: "Amina",
+          last_name: "Tchoumi",
+          email: "amina.tchoumi@example.cm",
+          phone: "690112233",
+          age_bracket: "25-30",
+          residence_zone: "CAMEROUN",
+          city_country: "Douala, Cameroun",
+          profile_type: "ENTREPRENEUR",
+          organization_sector: "=SUM(A1:A2) PME Logistique",
+          linkedin_url: "linkedin.com/in/amina-tchoumi",
+          engagement_type: "BENEVOLE_POLE",
+          desired_grade: "BATISSEUR",
+          interests: "Formation",
+          preferred_pole: "Pôle 3 — Communication, Digital et Influence",
+          motivation:
+            "Je souhaite intégrer le mouvement AJIR Cameroun pour renforcer ma discipline financière, structurer mon entreprise et m'engager bénévolement dans le Pôle Communication.",
+          referral_source: "Recommandation d'un membre AJIR",
+          accepted_charter: "1",
+        },
+        { csrfViaFormField: true }
+      );
+      expect(validRes.status).toBe(200);
+      const confirmHtml = await validRes.text();
+      expect(stripHtmlTags(confirmHtml)).toContain("Candidature d'adhésion enregistrée");
+      const refMatch = confirmHtml.match(/AJIR-ADH-[0-9A-F]{8}/);
+      expect(refMatch).not.toBeNull();
+      const ref = refMatch![0];
+
+      // Vérifier la persistance D1 et la normalisation téléphone
+      const stored = await env.DB.prepare(
+        "SELECT * FROM membership_applications WHERE reference = ?"
+      )
+        .bind(ref)
+        .first<{
+          id: number;
+          reference: string;
+          phone: string;
+          linkedin_url: string;
+          status: string;
+          desired_grade: string;
+        }>();
+      expect(stored).not.toBeNull();
+      expect(stored?.phone).toBe("+237690112233");
+      expect(stored?.linkedin_url).toBe("https://linkedin.com/in/amina-tchoumi");
+      expect(stored?.status).toBe("NEW");
+      expect(stored?.desired_grade).toBe("BATISSEUR");
+
+      expect(await waitForAuditAction("MEMBERSHIP_APPLICATION_SUBMITTED", ref)).toBe(true);
+
+      // 6. Back-Office /backoffice/adhesions/ (authentification requise)
+      const unauthBo = await client.get("/backoffice/adhesions/");
+      expect(unauthBo.status).toBe(302);
+      expect(unauthBo.headers.get("Location")).toContain("/backoffice/login/");
+
+      const armel = new BrowserClient();
+      const loginRes = await armel.login("armel", "AjirTech2027!");
+      expect(loginRes.status).toBe(303);
+
+      const boListRes = await armel.get("/backoffice/adhesions/");
+      expect(boListRes.status).toBe(200);
+      const boListHtml = await boListRes.text();
+      expect(boListHtml).toContain(ref);
+      expect(boListHtml).toContain("Amina Tchoumi");
+      expect(boListHtml).toContain("/rejoindre/");
+
+      // 7. Mise à jour du statut -> APPROVED + note interne
+      const updateRes = await armel.postForm(
+        "/backoffice/adhesions/",
+        {
+          application_id: String(stored!.id),
+          status: "APPROVED",
+          admin_notes: "Entretien validé — orientée Pôle 3.",
+        },
+        { csrfViaFormField: true }
+      );
+      expect(updateRes.status).toBe(303);
+      expect(updateRes.headers.get("Location")).toBe("/backoffice/adhesions/");
+
+      const updatedRow = await env.DB.prepare(
+        "SELECT status, admin_notes, reviewed_by_id FROM membership_applications WHERE id = ?"
+      )
+        .bind(stored!.id)
+        .first<{ status: string; admin_notes: string; reviewed_by_id: number | null }>();
+      expect(updatedRow?.status).toBe("APPROVED");
+      expect(updatedRow?.admin_notes).toBe("Entretien validé — orientée Pôle 3.");
+      expect(updatedRow?.reviewed_by_id).not.toBeNull();
+
+      expect(await waitForAuditAction("MEMBERSHIP_APPLICATION_UPDATED", ref)).toBe(true);
+
+      // 8. Export CSV (UTF-8 BOM + neutralisation injection de formules)
+      const csvRes = await armel.get("/backoffice/adhesions/export.csv");
+      expect(csvRes.status).toBe(200);
+      expect(csvRes.headers.get("Content-Type")).toContain("text/csv");
+      const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+      expect(Array.from(csvBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      const csvText = new TextDecoder("utf-8").decode(csvBytes);
+      expect(csvText).toContain(ref);
+      expect(csvText).toContain("Acceptée");
+      expect(csvText).toContain("'=SUM(A1:A2) PME Logistique");
     });
   });
 });

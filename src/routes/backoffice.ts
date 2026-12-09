@@ -56,6 +56,13 @@ import {
   type FinanceOrderExportRow,
 } from "../lib/excel";
 import { doualaDateKey } from "../lib/format";
+import {
+  ALLOWED_ENGAGEMENT_TYPES,
+  ALLOWED_GRADES,
+  ALLOWED_STATUSES,
+  exportCsvMemberships,
+  MEMBERSHIP_STATUS_LABELS,
+} from "../lib/membership";
 import { buildEmergencyMasterListPdf, buildTicketsPdf } from "../lib/pdf-badge";
 import { computeEstimatedFee } from "../lib/pricing";
 import {
@@ -75,6 +82,7 @@ import {
   type RecentOrderItem,
 } from "../views/backoffice-views";
 import { renderBackofficeLayout, renderMinimalLayout } from "../views/layout";
+import { renderBackofficeMembershipsView } from "../views/membership";
 import type {
   AccountingStage,
   AppContext,
@@ -83,6 +91,8 @@ import type {
   AuditLogRecord,
   DiscountType,
   LaunchSubscriberRecord,
+  MembershipApplicationRecord,
+  MembershipStatus,
   PaymentChannel,
   PromoCodeRecord,
   SiteConfigRecord,
@@ -1901,3 +1911,214 @@ backofficeRoutes.get("/backoffice/profil", requireBackoffice, handleProfileGet);
 backofficeRoutes.get("/backoffice/profil/", requireBackoffice, handleProfileGet);
 backofficeRoutes.post("/backoffice/profil", requireBackoffice, handleProfilePost);
 backofficeRoutes.post("/backoffice/profil/", requireBackoffice, handleProfilePost);
+
+// ---------------------------------------------------------------------------
+// GET/POST /backoffice/adhesions & GET /backoffice/adhesions/export.csv
+// ---------------------------------------------------------------------------
+interface MembershipFilterInput {
+  q: string;
+  status: string;
+  engagement: string;
+  grade: string;
+}
+
+async function queryMembershipApplications(
+  db: D1Database,
+  filters: MembershipFilterInput
+): Promise<MembershipApplicationRecord[]> {
+  const clauses: string[] = [];
+  const binds: Array<string | number> = [];
+
+  if (filters.status && filters.status !== "ALL" && ALLOWED_STATUSES.has(filters.status)) {
+    clauses.push("m.status = ?");
+    binds.push(filters.status);
+  }
+  if (
+    filters.engagement &&
+    filters.engagement !== "ALL" &&
+    ALLOWED_ENGAGEMENT_TYPES.has(filters.engagement)
+  ) {
+    clauses.push("m.engagement_type = ?");
+    binds.push(filters.engagement);
+  }
+  if (filters.grade && filters.grade !== "ALL" && ALLOWED_GRADES.has(filters.grade)) {
+    clauses.push("m.desired_grade = ?");
+    binds.push(filters.grade);
+  }
+  if (filters.q) {
+    const like = `%${filters.q.toLowerCase()}%`;
+    clauses.push(
+      `(LOWER(m.reference) LIKE ? OR LOWER(m.first_name) LIKE ? OR LOWER(m.last_name) LIKE ? OR LOWER(m.email) LIKE ? OR LOWER(m.phone) LIKE ? OR LOWER(m.city_country) LIKE ? OR LOWER(m.organization_sector) LIKE ?)`
+    );
+    binds.push(like, like, like, like, like, like, like);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+  const sql = `SELECT m.*, u.username AS reviewed_by_username
+    FROM membership_applications m
+    LEFT JOIN users u ON u.id = m.reviewed_by_id
+    ${whereSql}
+    ORDER BY m.created_at DESC
+    LIMIT 500`;
+
+  const stmt = binds.length > 0 ? db.prepare(sql).bind(...binds) : db.prepare(sql);
+  const res = await stmt.all<MembershipApplicationRecord>();
+  return res.results ?? [];
+}
+
+async function handleMembershipsGet(c: AppContext) {
+  const sess = c.get("adminSession")!;
+  const csrfToken = c.get("csrfToken") ?? "";
+  const flash = c.get("flash") ?? null;
+
+  const filters: MembershipFilterInput = {
+    q: (c.req.query("q") ?? "").trim().slice(0, 100),
+    status: (c.req.query("status") ?? "ALL").trim().toUpperCase(),
+    engagement: (c.req.query("engagement") ?? "ALL").trim().toUpperCase(),
+    grade: (c.req.query("grade") ?? "ALL").trim().toUpperCase(),
+  };
+
+  const [applications, countsRes, notifications] = await Promise.all([
+    queryMembershipApplications(c.env.DB, filters),
+    c.env.DB.prepare(
+      `SELECT status, COUNT(*) AS cnt FROM membership_applications GROUP BY status`
+    ).all<{ status: MembershipStatus; cnt: number }>(),
+    getBackofficeNotifications(c.env.DB),
+  ]);
+
+  const countMap: Record<string, number> = {};
+  for (const row of countsRes.results ?? []) {
+    countMap[row.status] = Number(row.cnt ?? 0);
+  }
+  const counts = {
+    newCount: countMap.NEW ?? 0,
+    reviewingCount: countMap.REVIEWING ?? 0,
+    approvedCount: countMap.APPROVED ?? 0,
+    rejectedCount: countMap.REJECTED ?? 0,
+    total:
+      (countMap.NEW ?? 0) +
+      (countMap.REVIEWING ?? 0) +
+      (countMap.APPROVED ?? 0) +
+      (countMap.REJECTED ?? 0),
+  };
+
+  const base = (c.env.SITE_BASE_URL || "https://ajir-cameroun.merlodassi36.workers.dev").replace(
+    /\/+$/,
+    ""
+  );
+  const shareUrl = `${base}/rejoindre/`;
+
+  return c.html(
+    renderBackofficeLayout({
+      title: `Adhésions AJIR · ${EVENT_META.brandName}`,
+      activePage: "memberships",
+      user: sess.user,
+      content: renderBackofficeMembershipsView({
+        applications,
+        counts,
+        filters,
+        csrfToken,
+        shareUrl,
+      }),
+      csrfToken,
+      flash,
+      notifications,
+      searchQuery: filters.q,
+    })
+  );
+}
+
+async function handleMembershipsPost(c: AppContext) {
+  const sess = c.get("adminSession")!;
+  const form = await c.req.formData();
+  const appId = Number(strField(form, "application_id", 20));
+  const nextStatus = strField(form, "status", 20).toUpperCase() as MembershipStatus;
+  const adminNotes = strField(form, "admin_notes", 500);
+
+  if (!Number.isInteger(appId) || appId < 1 || !ALLOWED_STATUSES.has(nextStatus)) {
+    await setFlash(c, "error", "Paramètres de mise à jour de candidature invalides.");
+    return c.redirect("/backoffice/adhesions/", 303);
+  }
+
+  const existing = await c.env.DB.prepare(
+    "SELECT id, reference, first_name, last_name FROM membership_applications WHERE id = ?"
+  )
+    .bind(appId)
+    .first<{ id: number; reference: string; first_name: string; last_name: string }>();
+
+  if (!existing) {
+    await setFlash(c, "error", "Candidature d'adhésion introuvable.");
+    return c.redirect("/backoffice/adhesions/", 303);
+  }
+
+  const nowMs = Date.now();
+  await c.env.DB.prepare(
+    `UPDATE membership_applications
+     SET status = ?, admin_notes = ?, reviewed_by_id = ?, updated_at = ?
+     WHERE id = ?`
+  )
+    .bind(nextStatus, adminNotes, sess.user.id, nowMs, appId)
+    .run();
+
+  await logAudit(c.env.DB, {
+    actorId: sess.user.id,
+    action: "MEMBERSHIP_APPLICATION_UPDATED",
+    targetType: "membership_application",
+    targetId: existing.reference,
+    details: { status: nextStatus },
+    ipAddress: getClientIp(c),
+    nowMs,
+  });
+
+  await setFlash(
+    c,
+    "success",
+    `Dossier ${existing.reference} (${existing.first_name} ${existing.last_name}) mis à jour : ${
+      MEMBERSHIP_STATUS_LABELS[nextStatus] ?? nextStatus
+    }.`
+  );
+  return c.redirect("/backoffice/adhesions/", 303);
+}
+
+async function handleExportMembershipsCsv(c: AppContext) {
+  const sess = c.get("adminSession")!;
+  const rows = await queryMembershipApplications(c.env.DB, {
+    q: (c.req.query("q") ?? "").trim().slice(0, 100),
+    status: (c.req.query("status") ?? "ALL").trim().toUpperCase(),
+    engagement: (c.req.query("engagement") ?? "ALL").trim().toUpperCase(),
+    grade: (c.req.query("grade") ?? "ALL").trim().toUpperCase(),
+  });
+  const csvBytes = exportCsvMemberships(rows);
+
+  await logAudit(c.env.DB, {
+    actorId: sess.user.id,
+    action: "EXPORT_MEMBERSHIPS_CSV",
+    targetType: "membership_applications",
+    targetId: rows.length,
+    ipAddress: getClientIp(c),
+  });
+
+  return new Response(csvBytes, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="ajir-cameroun-adhesions.csv"',
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+backofficeRoutes.get("/backoffice/adhesions", requireBackoffice, handleMembershipsGet);
+backofficeRoutes.get("/backoffice/adhesions/", requireBackoffice, handleMembershipsGet);
+backofficeRoutes.post("/backoffice/adhesions", requireBackoffice, handleMembershipsPost);
+backofficeRoutes.post("/backoffice/adhesions/", requireBackoffice, handleMembershipsPost);
+backofficeRoutes.get(
+  "/backoffice/adhesions/export.csv",
+  requireBackoffice,
+  handleExportMembershipsCsv
+);
+backofficeRoutes.get(
+  "/backoffice/adhesions/export.csv/",
+  requireBackoffice,
+  handleExportMembershipsCsv
+);

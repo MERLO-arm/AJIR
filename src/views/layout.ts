@@ -52,6 +52,7 @@ export interface BackofficeLayoutOptions {
   activePage:
     | "dashboard"
     | "participants"
+    | "memberships"
     | "offers"
     | "config"
     | "help_faq"
@@ -241,6 +242,7 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
         <h4 class="text-xs font-raleway font-bold uppercase tracking-wider text-white pb-3 mb-4 border-b-2 border-[#B8862B]">Billetterie &amp; Légal</h4>
         <ul class="space-y-2.5 text-xs text-[#CBD5E1]">
           <li><a href="/billets/acheter/" class="hover:text-[#E3C58A] transition">&rsaquo; Réserver un Pass</a></li>
+          <li><a href="/rejoindre/" class="hover:text-[#E3C58A] transition">&rsaquo; Rejoindre AJIR (Adhésion)</a></li>
           <li><a href="/billets/retrouver/" class="hover:text-[#E3C58A] transition">&rsaquo; Retrouver mon billet PDF</a></li>
           <li><a href="/prelancement/" class="hover:text-[#E3C58A] transition">&rsaquo; Compte à rebours pré-lancement</a></li>
           <li><a href="/cgv/" class="hover:text-[#E3C58A] transition">&rsaquo; Conditions Générales de Vente</a></li>
@@ -384,6 +386,14 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
       icon: "users",
       badge: "400",
       badgeCls: "bg-[#F6F1E7] border border-[#E2DACB] text-[#14324A]",
+    },
+    {
+      key: "memberships",
+      href: "/backoffice/adhesions/",
+      label: "Adhésions AJIR",
+      icon: "award",
+      badge: "AJIR",
+      badgeCls: "bg-[#FBF4E4] border border-[#E3C58A] text-[#85601A]",
     },
     {
       key: "offers",
@@ -537,6 +547,17 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
             <a href="/backoffice/exports/csv/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#1C2833] font-medium hover:bg-[#FAF7F0] hover:text-[#14324A] transition">
               ${lucideIcon("download", 18, "text-[#56626E] shrink-0")}
               <span>Export CSV Participants</span>
+            </a>
+            <a href="/backoffice/adhesions/export.csv" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#1C2833] font-medium hover:bg-[#FAF7F0] hover:text-[#14324A] transition">
+              ${lucideIcon("download", 18, "text-[#85601A] shrink-0")}
+              <span>Export CSV Adhésions</span>
+            </a>
+            <a href="/rejoindre/" target="_blank" rel="noopener" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-[#1C2833] font-medium hover:bg-[#FAF7F0] hover:text-[#14324A] transition">
+              <span class="flex items-center gap-3">
+                ${lucideIcon("external-link", 18, "text-[#85601A] shrink-0")}
+                <span>Formulaire Adhésion</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FBF4E4] border border-[#E3C58A] text-[#85601A]">LIEN</span>
             </a>
             <a href="/backoffice/exports/secours-pdf/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#1C2833] font-medium hover:bg-[#FAF7F0] hover:text-[#14324A] transition">
               ${lucideIcon("file-text", 18, "text-[#56626E] shrink-0")}
