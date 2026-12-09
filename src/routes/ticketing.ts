@@ -8,10 +8,12 @@ import {
   authorizeBuyerOrder,
   authorizeBuyerTicket,
   getClientIp,
+  getDownloadSecret,
   getQrSecret,
   rateLimit,
   setBuyerSessionCookie,
   verifySignedDownloadSig,
+  verifyTurnstileIfConfigured,
 } from "../lib/auth";
 import { verifyTicketSignature } from "../lib/crypto";
 import {
@@ -78,7 +80,7 @@ function getAssetsBinding(c: AppContext): Fetcher | undefined {
 
 function runInBackground(c: AppContext, promise: Promise<unknown>): void {
   const safe = promise.catch((err) => {
-    console.error("[AJIR background error]", err);
+    console.error("[AJIR background error]", err instanceof Error ? err.message : String(err));
   });
   try {
     const ctx = c.executionCtx;
@@ -387,7 +389,9 @@ async function handleCheckoutGet(c: AppContext): Promise<Response> {
       promoMessage: resolved.promoMessage,
       siteConfig: config,
       csrfToken: c.get("csrfToken"),
+      cspNonce: c.get("cspNonce"),
       flash: c.get("flash"),
+      turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
     })
   );
 }
@@ -444,7 +448,9 @@ async function handleCheckoutPost(c: AppContext): Promise<Response> {
         pendingOrderHref: pendingOrder?.href ?? null,
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
         flash: c.get("flash"),
+        turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
       }),
       statusCode
     );
@@ -542,6 +548,18 @@ async function handleCheckoutPost(c: AppContext): Promise<Response> {
       formValues,
       "Trop de tentatives de réservation en quelques minutes. Veuillez patienter avant de réessayer.",
       429
+    );
+  }
+
+  const turnstileOk = await verifyTurnstileIfConfigured(
+    c,
+    fieldStr(body, "cf-turnstile-response")
+  );
+  if (!turnstileOk) {
+    return renderFormError(
+      formValues,
+      "La vérification de sécurité anti-robot a échoué. Veuillez réessayer.",
+      400
     );
   }
 
@@ -757,7 +775,7 @@ async function handleOrderView(c: AppContext): Promise<Response> {
   const config = c.get("siteConfig");
 
   const hasSession = authorizeBuyerOrder(c, ref);
-  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getQrSecret(c.env));
+  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getDownloadSecret(c.env));
 
   if (!hasSession && !hasSig) {
     return c.html(
@@ -767,6 +785,7 @@ async function handleOrderView(c: AppContext): Promise<Response> {
           "Vous n'avez pas accès à cette commande depuis cette session. Utilisez le lien de votre e-mail de confirmation ou retrouvez votre billet ci-dessous.",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       403
     );
@@ -780,6 +799,7 @@ async function handleOrderView(c: AppContext): Promise<Response> {
         message: "Aucune commande enregistrée ne correspond à cette référence.",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       404
     );
@@ -803,6 +823,7 @@ async function handleOrderView(c: AppContext): Promise<Response> {
       signedQuery,
       siteConfig: config,
       csrfToken: c.get("csrfToken"),
+      cspNonce: c.get("cspNonce"),
       flash: c.get("flash"),
     })
   );
@@ -821,7 +842,7 @@ async function handleOrderPdf(c: AppContext): Promise<Response> {
   const config = c.get("siteConfig");
 
   const hasSession = authorizeBuyerOrder(c, ref);
-  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getQrSecret(c.env));
+  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getDownloadSecret(c.env));
 
   if (!hasSession && !hasSig) {
     return c.text("Accès non autorisé à ce document PDF.", 403);
@@ -870,22 +891,22 @@ async function handleSingleTicketPdf(c: AppContext): Promise<Response> {
   const code = (c.req.param("code") || "").trim().toUpperCase();
   const exp = c.req.query("exp") ?? "";
   const sig = c.req.query("sig") ?? "";
-  const secret = getQrSecret(c.env);
+  const downloadSecret = getDownloadSecret(c.env);
   const config = c.get("siteConfig");
 
   const ticket = await getTicketByCode(c.env.DB, code);
   if (!ticket) {
     const preAuth =
       authorizeBuyerTicket(c, code, null) ||
-      (await verifySignedDownloadSig(code, exp, sig, secret));
+      (await verifySignedDownloadSig(code, exp, sig, downloadSecret));
     return c.text(preAuth ? "Billet introuvable." : "Accès non autorisé à ce billet.", preAuth ? 404 : 403);
   }
 
   const allowed =
     authorizeBuyerTicket(c, ticket.ticket_code, ticket.order_reference) ||
-    (await verifySignedDownloadSig(ticket.ticket_code, exp, sig, secret)) ||
+    (await verifySignedDownloadSig(ticket.ticket_code, exp, sig, downloadSecret)) ||
     (ticket.order_reference
-      ? await verifySignedDownloadSig(ticket.order_reference, exp, sig, secret)
+      ? await verifySignedDownloadSig(ticket.order_reference, exp, sig, downloadSecret)
       : false);
 
   if (!allowed) {
@@ -925,15 +946,21 @@ ticketingRoutes.get("/billets/telecharger/:code/", handleSingleTicketPdf);
 // 7. Public QR verification & order redirect: GET /billets/pass/:code
 // ---------------------------------------------------------------------------
 async function handlePassVerify(c: AppContext): Promise<Response> {
+  const rl = await rateLimit(c, "pass_verify", 30, 60);
+  if (!rl.allowed) {
+    return c.text("Trop de vérifications. Merci de patienter une minute.", 429);
+  }
+
   const code = (c.req.param("code") || "").trim().toUpperCase();
   const exp = c.req.query("exp") ?? "";
   const sig = (c.req.query("sig") ?? "").trim().toUpperCase();
-  const secret = getQrSecret(c.env);
+  const qrSecret = getQrSecret(c.env);
+  const downloadSecret = getDownloadSecret(c.env);
   const config = c.get("siteConfig");
 
   if (code.startsWith("AJIR-")) {
     const hasSession = authorizeBuyerOrder(c, code);
-    const hasSig = await verifySignedDownloadSig(code, exp, sig, secret);
+    const hasSig = await verifySignedDownloadSig(code, exp, sig, downloadSecret);
     if (hasSession) {
       return c.redirect(`/billets/commande/${encodeURIComponent(code)}/`, 303);
     }
@@ -950,7 +977,7 @@ async function handlePassVerify(c: AppContext): Promise<Response> {
 
   const ticket = await getTicketByCode(c.env.DB, code);
   const signatureValid = ticket
-    ? await verifyTicketSignature(ticket.ticket_uuid, ticket.category_code, sig, secret)
+    ? await verifyTicketSignature(ticket.ticket_uuid, ticket.category_code, sig, qrSecret)
     : false;
   const canDownloadPdf =
     Boolean(ticket && signatureValid) &&
@@ -963,6 +990,7 @@ async function handlePassVerify(c: AppContext): Promise<Response> {
       canDownloadPdf,
       siteConfig: config,
       csrfToken: c.get("csrfToken"),
+      cspNonce: c.get("cspNonce"),
       flash: c.get("flash"),
     })
   );
@@ -979,6 +1007,7 @@ async function handleRecoverGet(c: AppContext): Promise<Response> {
     renderRecoverTicketPage({
       siteConfig: c.get("siteConfig"),
       csrfToken: c.get("csrfToken"),
+      cspNonce: c.get("cspNonce"),
       flash: c.get("flash"),
     })
   );
@@ -1006,6 +1035,7 @@ async function handleRecoverPost(c: AppContext): Promise<Response> {
           "Trop de tentatives de recherche. Veuillez patienter quelques minutes avant de réessayer.",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       429
     );
@@ -1022,6 +1052,7 @@ async function handleRecoverPost(c: AppContext): Promise<Response> {
         error: genericNotFoundError,
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       400
     );
@@ -1092,6 +1123,7 @@ async function handleRecoverPost(c: AppContext): Promise<Response> {
         error: genericNotFoundError,
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       404
     );
@@ -1110,6 +1142,7 @@ async function handleRecoverPost(c: AppContext): Promise<Response> {
         error: genericNotFoundError,
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       404
     );

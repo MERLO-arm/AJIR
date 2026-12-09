@@ -23,7 +23,7 @@
     "enabled": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 1
+      "head_sampling_rate": 0.1
     },
     "traces": {
       "enabled": true,
@@ -31,13 +31,13 @@
     }
   },
   "vars": {
-    "ENVIRONMENT": "development",
+    "ENVIRONMENT": "production",
     "SITE_BASE_URL": "https://ajir-cameroun.merlodassi36.workers.dev",
     "CINETPAY_BASE_URL": "https://api.cinetpay.net",
-    "CINETPAY_SANDBOX_SIMULATOR": "true",
+    "CINETPAY_SANDBOX_SIMULATOR": "false",
     "EMAIL_PROVIDER": "console",
     "GROQ_MODEL": "openai/gpt-oss-120b",
     "MAX_ADMIN_USERS": "3",
-    "REQUIRE_ADMIN_2FA": "false"
+    "REQUIRE_ADMIN_2FA": "true"
   }
 }

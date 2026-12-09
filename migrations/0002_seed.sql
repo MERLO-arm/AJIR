@@ -116,55 +116,5 @@ INSERT OR IGNORE INTO promo_codes (
     CAST(strftime('%s', 'now') AS INTEGER) * 1000
   );
 
--- PBKDF2-SHA256 (100 000 iterations, 16-byte random salt) hashes for dev accounts:
--- elizabeth -> AjirFinance2027!
--- armel     -> AjirTech2027!
--- accueil   -> AjirScan2027!
-INSERT OR IGNORE INTO users (
-  username, password_hash, first_name, last_name, email, phone, role, is_superuser, is_active, totp_secret, is_2fa_enabled, created_at, updated_at
-) VALUES
-  (
-    'elizabeth',
-    'pbkdf2_sha256$100000$a9bad8930d52d5d4ac541a1eb3710c32$b7e3e924fb6866f353ce751f405304101b760d926ffbeaee3180058ae5d5dd21',
-    'Élizabeth',
-    'Bineli',
-    'finance@ajir-cameroun.com',
-    '',
-    'FINANCE_ADMIN',
-    0,
-    1,
-    '',
-    0,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000
-  ),
-  (
-    'armel',
-    'pbkdf2_sha256$100000$aa6a45f4dd714fa9446309061ad4fedf$c014aaffbb1a5fc7b12bb3f8bb9de22a244f92168f7b663b76836818194fe8dd',
-    'Armel',
-    'Pôle Technique',
-    'tech@ajir-cameroun.com',
-    '',
-    'TECH_ADMIN',
-    0,
-    1,
-    '',
-    0,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000
-  ),
-  (
-    'accueil',
-    'pbkdf2_sha256$100000$43b348bfb12cf050a1296f874d0cb446$418056d4b46bab289568201e6a28a76fc18aa2f5d9740c35a032dd859a3f84c1',
-    'Équipe',
-    'Accueil',
-    'accueil@ajir-cameroun.com',
-    '',
-    'CHECKIN_OPERATOR',
-    0,
-    1,
-    '',
-    0,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
-    CAST(strftime('%s', 'now') AS INTEGER) * 1000
-  );
+-- Les comptes administrateurs et opérateurs ne sont JAMAIS insérés via migrations seed.
+-- Utilisez `node scripts/provision-user.mjs` pour provisionner les comptes avec mots de passe aléatoires.

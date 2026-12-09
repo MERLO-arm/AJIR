@@ -336,6 +336,7 @@ export function renderDashboardView(params: {
   channelBreakdown: ChannelBreakdownItem[];
   recentAudits: AuditLogRecord[];
   recentOrders: RecentOrderItem[];
+  cspNonce?: string;
 }): string {
   const { siteConfig, kpis, categories } = params;
   const isFinance = canAccessFinance(params.user);
@@ -868,7 +869,7 @@ export function renderDashboardView(params: {
 </div>
 
 <script src="/js/apexcharts.min.js"></script>
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
   (function () {
     var CHART_DATA = ${safeJsonForScript(chartData)};
     function initAjirCharts() {
@@ -990,6 +991,7 @@ export function renderDashboardView(params: {
 export function renderParticipantsView(params: {
   user: PublicUser;
   csrfToken: string;
+  cspNonce?: string;
   siteConfig: SiteConfigRecord;
   tickets: TicketWithCategory[];
   totalCount: number;
@@ -1014,7 +1016,7 @@ export function renderParticipantsView(params: {
       <button
         type="button"
         id="btn-toggle-manual-panel"
-        onclick="document.getElementById('manual-issue-panel').classList.toggle('hidden')"
+        data-toggle-target="manual-issue-panel"
         class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] text-[#0E2436] text-xs font-bold shadow-xs cursor-pointer transition"
       >
         ${lucideIcon("plus", 16, "w-4 h-4")}
@@ -1059,7 +1061,7 @@ export function renderParticipantsView(params: {
       </div>
       <button
         type="button"
-        onclick="document.getElementById('manual-issue-panel').classList.add('hidden')"
+        id="btn-close-manual-panel"
         class="min-h-[36px] px-3 text-xs font-semibold text-[#56626E] hover:text-[#14324A] cursor-pointer"
       >
         Fermer &times;
@@ -1157,7 +1159,7 @@ export function renderParticipantsView(params: {
     <!-- Top Filter Bar -->
     <form method="get" action="/backoffice/participants/" class="p-4 sm:px-6 border-b border-[#EDE7DA] flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2.5 text-sm text-[#56626E]">
-        <select name="category" onchange="this.form.submit()" aria-label="Filtrer par catégorie" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
+        <select name="category" data-auto-submit="1" aria-label="Filtrer par catégorie" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
           <option value="ALL"${params.filters.category === "ALL" ? " selected" : ""}>Toutes catégories</option>
           ${params.categories
             .map(
@@ -1169,14 +1171,14 @@ export function renderParticipantsView(params: {
             .join("")}
         </select>
 
-        <select name="status" onchange="this.form.submit()" aria-label="Filtrer par statut" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
+        <select name="status" data-auto-submit="1" aria-label="Filtrer par statut" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
           <option value="ALL"${params.filters.status === "ALL" ? " selected" : ""}>Tous statuts</option>
           <option value="VALID"${params.filters.status === "VALID" ? " selected" : ""}>Valide</option>
           <option value="USED"${params.filters.status === "USED" ? " selected" : ""}>Présent (scanné)</option>
           <option value="CANCELLED"${params.filters.status === "CANCELLED" ? " selected" : ""}>Annulé</option>
         </select>
 
-        <select name="accounting_stage" onchange="this.form.submit()" aria-label="Filtrer par stade comptable" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
+        <select name="accounting_stage" data-auto-submit="1" aria-label="Filtrer par stade comptable" class="h-10 px-3 rounded-lg border border-[#E2DACB] bg-white text-[#14324A] text-xs font-medium">
           <option value="ALL"${params.filters.accounting_stage === "ALL" ? " selected" : ""}>Tous stades comptables</option>
           <option value="N_A"${params.filters.accounting_stage === "N_A" ? " selected" : ""}>Billetterie publique / Gratuit</option>
           <option value="SIGNED"${params.filters.accounting_stage === "SIGNED" ? " selected" : ""}>Signé / Promis</option>
@@ -1259,7 +1261,7 @@ export function renderParticipantsView(params: {
                           <input type="hidden" name="_csrf" value="${escapeHtml(params.csrfToken)}">
                           <input type="hidden" name="action" value="update_stage">
                           <input type="hidden" name="ticket_id" value="${t.id}">
-                          <select name="accounting_stage" onchange="this.form.submit()" class="h-8 px-2 rounded border border-[#E2DACB] text-[11px] bg-white text-[#14324A]">
+                          <select name="accounting_stage" data-auto-submit="1" class="h-8 px-2 rounded border border-[#E2DACB] text-[11px] bg-white text-[#14324A]">
                             <option value="N_A"${t.accounting_stage === "N_A" ? " selected" : ""}>Standard / Gratuit</option>
                             <option value="SIGNED"${t.accounting_stage === "SIGNED" ? " selected" : ""}>Signé</option>
                             <option value="INVOICED"${t.accounting_stage === "INVOICED" ? " selected" : ""}>Facturé</option>
@@ -1312,7 +1314,7 @@ export function renderParticipantsView(params: {
                   </a>
                   ${
                     t.status !== "CANCELLED" && isFinance && !frozen
-                      ? `<form method="post" action="/backoffice/participants/" onsubmit="return confirm('Annuler définitivement ce billet ?');" class="inline m-0">
+                      ? `<form method="post" action="/backoffice/participants/" data-confirm="Annuler définitivement ce billet ?" class="inline m-0">
                     <input type="hidden" name="_csrf" value="${escapeHtml(params.csrfToken)}">
                     <input type="hidden" name="action" value="cancel_ticket">
                     <input type="hidden" name="ticket_id" value="${t.id}">
@@ -1345,12 +1347,34 @@ export function renderParticipantsView(params: {
   </div>
 </div>
 
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
   (function () {
     var panel = document.getElementById("manual-issue-panel");
     if (panel && typeof window !== "undefined" && window.location.search.indexOf("new=1") !== -1) {
       panel.classList.remove("hidden");
     }
+
+    var closeManualBtn = document.getElementById("btn-close-manual-panel");
+    if (closeManualBtn && panel) {
+      closeManualBtn.addEventListener("click", function () {
+        panel.classList.add("hidden");
+      });
+    }
+
+    document.querySelectorAll('select[data-auto-submit="1"]').forEach(function (sel) {
+      sel.addEventListener("change", function () {
+        if (sel.form) sel.form.submit();
+      });
+    });
+
+    document.querySelectorAll("form[data-confirm]").forEach(function (formEl) {
+      formEl.addEventListener("submit", function (e) {
+        var msg = formEl.getAttribute("data-confirm") || "Confirmer cette action ?";
+        if (!window.confirm(msg)) {
+          e.preventDefault();
+        }
+      });
+    });
 
     var catSelect = document.getElementById("manual-category");
     var subSelect = document.getElementById("manual-subtype");
@@ -2271,7 +2295,7 @@ export function renderProfileView(params: {
         <div class="text-sm font-semibold text-[#14324A]">Mot de passe</div>
         <div class="text-xs text-[#56626E]">Minimum 10 caractères recommandés ; ferme vos autres sessions actives.</div>
       </div>
-      <button type="button" onclick="document.getElementById('change-pw-box').classList.toggle('hidden')" class="min-h-[40px] px-4 py-2 rounded-full border border-[#E2DACB] text-xs font-semibold text-[#14324A] hover:bg-[#F6F1E7] cursor-pointer transition">
+      <button type="button" data-toggle-target="change-pw-box" class="min-h-[40px] px-4 py-2 rounded-full border border-[#E2DACB] text-xs font-semibold text-[#14324A] hover:bg-[#F6F1E7] cursor-pointer transition">
         Changer le mot de passe
       </button>
     </div>
@@ -2307,7 +2331,7 @@ export function renderProfileView(params: {
           params.rawUser.is_2fa_enabled
             ? params.requireAdmin2fa
               ? `<span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#EAF3EE] text-[#2B6A4C]">Obligatoire (Environnement)</span>`
-              : `<button type="button" onclick="document.getElementById('disable-2fa-box').classList.toggle('hidden')" class="min-h-[40px] px-4 py-2 rounded-full border border-[#F5C2C0] bg-[#FDECEC] text-[#B3261E] text-xs font-semibold hover:bg-[#B3261E] hover:text-white cursor-pointer transition">
+              : `<button type="button" data-toggle-target="disable-2fa-box" class="min-h-[40px] px-4 py-2 rounded-full border border-[#F5C2C0] bg-[#FDECEC] text-[#B3261E] text-xs font-semibold hover:bg-[#B3261E] hover:text-white cursor-pointer transition">
             Désactiver 2FA
           </button>`
             : hasPendingSecret && params.qrSvg
@@ -2401,6 +2425,7 @@ export function renderProfileView(params: {
 export function renderEmailPreviewView(params: {
   siteConfig: SiteConfigRecord;
   siteBaseUrl: string;
+  cspNonce?: string;
 }): string {
   const cleanBase = params.siteBaseUrl.replace(/\/+$/, "");
 
@@ -2482,7 +2507,7 @@ export function renderEmailPreviewView(params: {
   </div>
 </div>
 
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
   (function () {
     var btnFr = document.getElementById("btn-email-lang-fr");
     var btnEn = document.getElementById("btn-email-lang-en");

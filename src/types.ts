@@ -452,6 +452,7 @@ export interface AppVariables {
   buyerSession: BuyerSession;
   flash: FlashMessage | null;
   csrfToken: string;
+  cspNonce: string;
   requestId: string;
 }
 

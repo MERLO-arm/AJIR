@@ -44,15 +44,58 @@
 
   function sanitizeUrl(url) {
     var val = String(url || "").trim();
-    if (val.startsWith("/") || val.startsWith("#")) return val;
+    if ((val.startsWith("/") && !val.startsWith("//")) || val.startsWith("#")) {
+      return val;
+    }
     return "/billets/acheter/";
   }
 
-  function formatAssistantText(str) {
-    var safe = escapeHtml(str);
-    safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-[#14324A]">$1</strong>');
-    safe = safe.replace(/\*([^*]+)\*/g, '<em class="italic">$1</em>');
-    return safe;
+  function createArrowRightSvg() {
+    var svgNS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "w-3 h-3");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    var p1 = document.createElementNS(svgNS, "path");
+    p1.setAttribute("d", "M5 12h14");
+    var p2 = document.createElementNS(svgNS, "path");
+    p2.setAttribute("d", "m12 5 7 7-7 7");
+    svg.appendChild(p1);
+    svg.appendChild(p2);
+    return svg;
+  }
+
+  function appendFormattedText(container, text) {
+    var src = String(text || "");
+    var re = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
+    var lastIdx = 0;
+    var match;
+    while ((match = re.exec(src)) !== null) {
+      if (match.index > lastIdx) {
+        container.appendChild(document.createTextNode(src.slice(lastIdx, match.index)));
+      }
+      var token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        var strongEl = document.createElement("strong");
+        strongEl.className = "font-semibold text-[#14324A]";
+        strongEl.textContent = token.slice(2, -2);
+        container.appendChild(strongEl);
+      } else {
+        var emEl = document.createElement("em");
+        emEl.className = "italic";
+        emEl.textContent = token.slice(1, -1);
+        container.appendChild(emEl);
+      }
+      lastIdx = re.lastIndex;
+    }
+    if (lastIdx < src.length) {
+      container.appendChild(document.createTextNode(src.slice(lastIdx)));
+    }
   }
 
   function getCsrfToken() {
@@ -157,79 +200,122 @@
     var sendBtn = root.querySelector("#ajirAiSendBtn");
 
     function renderMessagesHtml() {
-      var html = state.messages
-        .map(function (msg) {
-          if (msg.role === "user") {
-            return (
-              '<div class="flex flex-col items-end">' +
-                '<div class="bg-[#14324A] text-white rounded-2xl rounded-br-xs px-3.5 py-2 text-xs max-w-[85%] shadow-2xs">' +
-                  escapeHtml(msg.content) +
-                '</div>' +
-                '<span class="text-[9px] text-[#56626E] mt-1 px-1">' + escapeHtml(msg.time) + '</span>' +
-              '</div>'
-            );
-          }
-          if (msg.role === "error") {
-            return (
-              '<div class="flex flex-col items-start">' +
-                '<div class="bg-[#FDECEC] text-[#B3261E] border border-[#F5C2C0] rounded-2xl rounded-bl-xs px-3.5 py-2 text-xs max-w-[92%] leading-relaxed shadow-2xs">' +
-                  escapeHtml(msg.content) +
-                '</div>' +
-                '<span class="text-[9px] text-[#56626E] mt-1 px-1">' + escapeHtml(msg.time) + '</span>' +
-              '</div>'
-            );
-          }
+      var frag = document.createDocumentFragment();
 
-          var cardHtml = "";
-          if (msg.action_card) {
-            var ac = msg.action_card;
-            cardHtml =
-              '<div class="mt-2.5 bg-[#F6F1E7] border border-[#E3C58A] rounded-xl p-2.5 flex items-center justify-between gap-2.5">' +
-                '<div class="min-w-0">' +
-                  '<div class="text-[9px] uppercase tracking-wider text-[#85601A] font-bold">' +
-                    escapeHtml(ac.context) +
-                  '</div>' +
-                  '<div class="text-[11px] font-bold text-[#14324A] leading-tight mt-0.5 truncate">' +
-                    escapeHtml(ac.title) +
-                  '</div>' +
-                  '<div class="text-[10px] text-[#56626E] leading-snug mt-0.5">' +
-                    escapeHtml(ac.subtitle) +
-                  '</div>' +
-                '</div>' +
-                '<a href="' + escapeHtml(sanitizeUrl(ac.cta_url)) + '" class="bg-[#B8862B] hover:bg-[#9E7121] text-[#0E2436] uppercase text-[10px] font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 shrink-0 transition">' +
-                  '<span>' + escapeHtml(ac.cta_label) + '</span>' +
-                  LUCIDE.arrowRight +
-                '</a>' +
-              '</div>';
-          }
+      state.messages.forEach(function (msg) {
+        var wrapper = document.createElement("div");
 
-          return (
-            '<div class="flex flex-col items-start">' +
-              '<div class="bg-white text-[#1C2833] border border-[#E2DACB] rounded-2xl rounded-bl-xs px-3.5 py-2.5 text-xs max-w-[92%] whitespace-pre-line leading-relaxed shadow-2xs">' +
-                '<div>' + formatAssistantText(msg.content) + '</div>' +
-                cardHtml +
-              '</div>' +
-              '<span class="text-[9px] text-[#56626E] mt-1 px-1">' + escapeHtml(msg.time) + '</span>' +
-            '</div>'
-          );
-        })
-        .join("");
+        if (msg.role === "user") {
+          wrapper.className = "flex flex-col items-end";
+          var userBubble = document.createElement("div");
+          userBubble.className =
+            "bg-[#14324A] text-white rounded-2xl rounded-br-xs px-3.5 py-2 text-xs max-w-[85%] shadow-2xs";
+          userBubble.textContent = msg.content;
+          var userTime = document.createElement("span");
+          userTime.className = "text-[9px] text-[#56626E] mt-1 px-1";
+          userTime.textContent = msg.time;
+          wrapper.appendChild(userBubble);
+          wrapper.appendChild(userTime);
+          frag.appendChild(wrapper);
+          return;
+        }
+
+        if (msg.role === "error") {
+          wrapper.className = "flex flex-col items-start";
+          var errBubble = document.createElement("div");
+          errBubble.className =
+            "bg-[#FDECEC] text-[#B3261E] border border-[#F5C2C0] rounded-2xl rounded-bl-xs px-3.5 py-2 text-xs max-w-[92%] leading-relaxed shadow-2xs";
+          errBubble.textContent = msg.content;
+          var errTime = document.createElement("span");
+          errTime.className = "text-[9px] text-[#56626E] mt-1 px-1";
+          errTime.textContent = msg.time;
+          wrapper.appendChild(errBubble);
+          wrapper.appendChild(errTime);
+          frag.appendChild(wrapper);
+          return;
+        }
+
+        wrapper.className = "flex flex-col items-start";
+        var botBubble = document.createElement("div");
+        botBubble.className =
+          "bg-white text-[#1C2833] border border-[#E2DACB] rounded-2xl rounded-bl-xs px-3.5 py-2.5 text-xs max-w-[92%] whitespace-pre-line leading-relaxed shadow-2xs";
+
+        var textBox = document.createElement("div");
+        appendFormattedText(textBox, msg.content);
+        botBubble.appendChild(textBox);
+
+        if (msg.action_card) {
+          var ac = msg.action_card;
+          var card = document.createElement("div");
+          card.className =
+            "mt-2.5 bg-[#F6F1E7] border border-[#E3C58A] rounded-xl p-2.5 flex items-center justify-between gap-2.5";
+
+          var infoCol = document.createElement("div");
+          infoCol.className = "min-w-0";
+
+          var ctxEl = document.createElement("div");
+          ctxEl.className = "text-[9px] uppercase tracking-wider text-[#85601A] font-bold";
+          ctxEl.textContent = ac.context || "";
+
+          var titleEl = document.createElement("div");
+          titleEl.className = "text-[11px] font-bold text-[#14324A] leading-tight mt-0.5 truncate";
+          titleEl.textContent = ac.title || "";
+
+          var subEl = document.createElement("div");
+          subEl.className = "text-[10px] text-[#56626E] leading-snug mt-0.5";
+          subEl.textContent = ac.subtitle || "";
+
+          infoCol.appendChild(ctxEl);
+          infoCol.appendChild(titleEl);
+          infoCol.appendChild(subEl);
+
+          var ctaLink = document.createElement("a");
+          ctaLink.setAttribute("href", sanitizeUrl(ac.cta_url));
+          ctaLink.className =
+            "bg-[#B8862B] hover:bg-[#9E7121] text-[#0E2436] uppercase text-[10px] font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 shrink-0 transition";
+          var ctaSpan = document.createElement("span");
+          ctaSpan.textContent = ac.cta_label || "";
+          ctaLink.appendChild(ctaSpan);
+          ctaLink.appendChild(createArrowRightSvg());
+
+          card.appendChild(infoCol);
+          card.appendChild(ctaLink);
+          botBubble.appendChild(card);
+        }
+
+        var botTime = document.createElement("span");
+        botTime.className = "text-[9px] text-[#56626E] mt-1 px-1";
+        botTime.textContent = msg.time;
+
+        wrapper.appendChild(botBubble);
+        wrapper.appendChild(botTime);
+        frag.appendChild(wrapper);
+      });
 
       if (state.isLoading) {
-        html +=
-          '<div class="flex items-start">' +
-            '<div class="bg-white border border-[#E2DACB] rounded-2xl rounded-bl-xs px-3.5 py-2.5 inline-flex items-center gap-2 shadow-2xs">' +
-              '<div class="flex items-center gap-1">' +
-                '<span class="w-1.5 h-1.5 rounded-full bg-[#B8862B] animate-bounce"></span>' +
-                '<span class="w-1.5 h-1.5 rounded-full bg-[#B8862B] animate-bounce" style="animation-delay:150ms"></span>' +
-                '<span class="w-1.5 h-1.5 rounded-full bg-[#B8862B] animate-bounce" style="animation-delay:300ms"></span>' +
-              '</div>' +
-              '<span class="text-[11px] italic text-[#56626E]">Recherche en cours...</span>' +
-            '</div>' +
-          '</div>';
+        var loadRow = document.createElement("div");
+        loadRow.className = "flex items-start";
+        var loadBubble = document.createElement("div");
+        loadBubble.className =
+          "bg-white border border-[#E2DACB] rounded-2xl rounded-bl-xs px-3.5 py-2.5 inline-flex items-center gap-2 shadow-2xs";
+        var dotsWrap = document.createElement("div");
+        dotsWrap.className = "flex items-center gap-1";
+        ["0ms", "150ms", "300ms"].forEach(function (delay) {
+          var dot = document.createElement("span");
+          dot.className = "w-1.5 h-1.5 rounded-full bg-[#B8862B] animate-bounce";
+          if (delay !== "0ms") dot.style.animationDelay = delay;
+          dotsWrap.appendChild(dot);
+        });
+        var loadLabel = document.createElement("span");
+        loadLabel.className = "text-[11px] italic text-[#56626E]";
+        loadLabel.textContent = "Recherche en cours...";
+        loadBubble.appendChild(dotsWrap);
+        loadBubble.appendChild(loadLabel);
+        loadRow.appendChild(loadBubble);
+        frag.appendChild(loadRow);
       }
 
-      historyZone.innerHTML = html;
+      historyZone.replaceChildren(frag);
       historyZone.scrollTop = historyZone.scrollHeight;
     }
 

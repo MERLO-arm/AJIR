@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import {
   authorizeBuyerOrder,
   getClientIp,
+  getDownloadSecret,
   getQrSecret,
   setBuyerSessionCookie,
   verifySignedDownloadSig,
@@ -58,7 +59,7 @@ function getAssetsBinding(c: AppContext): Fetcher | undefined {
 
 function runInBackground(c: AppContext, promise: Promise<unknown>): void {
   const safe = promise.catch((err) => {
-    console.error("[AJIR payment background error]", err);
+    console.error("[AJIR payment background error]", err instanceof Error ? err.message : String(err));
   });
   try {
     const ctx = c.executionCtx;
@@ -196,6 +197,7 @@ async function handlePaymentInit(c: AppContext): Promise<Response> {
         secondaryLabel: "Retrouver mon billet",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       403
     );
@@ -211,6 +213,7 @@ async function handlePaymentInit(c: AppContext): Promise<Response> {
         backLabel: "Retour à la billetterie",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       404
     );
@@ -236,6 +239,7 @@ async function handlePaymentInit(c: AppContext): Promise<Response> {
         backLabel: "Nouvelle réservation",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       409
     );
@@ -259,6 +263,7 @@ async function handlePaymentInit(c: AppContext): Promise<Response> {
         secondaryLabel: "Billetterie",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       status as 502 | 503
     );
@@ -288,6 +293,7 @@ async function handlePaymentInit(c: AppContext): Promise<Response> {
         secondaryLabel: "Voir ma commande",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       status as 502 | 503
     );
@@ -430,6 +436,7 @@ async function handleSimulatorGet(c: AppContext): Promise<Response> {
       order: ctx.order,
       siteConfig: c.get("siteConfig"),
       csrfToken: c.get("csrfToken"),
+      cspNonce: c.get("cspNonce"),
       flash: c.get("flash"),
     })
   );
@@ -496,6 +503,7 @@ async function handleSimulatorPost(c: AppContext): Promise<Response> {
         backLabel: "Réessayer",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       500
     );
@@ -535,6 +543,7 @@ async function handleSimulatorPost(c: AppContext): Promise<Response> {
         secondaryLabel: "Voir ma commande",
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       200
     );
@@ -800,13 +809,14 @@ async function handlePaymentReturn(c: AppContext): Promise<Response> {
   const config = c.get("siteConfig");
 
   const hasSession = authorizeBuyerOrder(c, ref);
-  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getQrSecret(c.env));
+  const hasSig = await verifySignedDownloadSig(ref, exp, sig, getDownloadSecret(c.env));
 
   if (!hasSession && !hasSig) {
     return c.html(
       renderPaymentReturnNeutralPage({
         siteConfig: config,
         csrfToken: c.get("csrfToken"),
+        cspNonce: c.get("cspNonce"),
       }),
       200
     );

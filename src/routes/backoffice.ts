@@ -19,8 +19,10 @@ import {
   clearAdminSessionCookie,
   getClientIp,
   getQrSecret,
+  is2faRequiredForUser,
   markAdminSessionOtpVerified,
   rateLimit,
+  rateLimitByKey,
   requireBackoffice,
   requireFinance,
   setAdminSessionCookie,
@@ -28,6 +30,7 @@ import {
 } from "../lib/auth";
 import {
   buildTotpUri,
+  DUMMY_PASSWORD_HASH,
   generateTotpSecret,
   hashPassword,
   verifyPassword,
@@ -115,7 +118,7 @@ function runInBackground(c: AppContext, task: Promise<unknown>): void {
     c.executionCtx.waitUntil(task);
   } catch {
     void task.catch((err) => {
-      console.error("Backoffice background task error:", err);
+      console.error("Backoffice background task error:", err instanceof Error ? err.message : String(err));
     });
   }
 }
@@ -156,8 +159,7 @@ function handleAppError(
 async function handleLoginGet(c: AppContext) {
   const sess = c.get("adminSession");
   if (sess) {
-    const require2fa = c.env.REQUIRE_ADMIN_2FA === "true" || sess.user.is_2fa_enabled;
-    if (require2fa && !sess.otp_verified) {
+    if (is2faRequiredForUser(c.env, sess.user) && !sess.otp_verified) {
       return c.redirect("/backoffice/2fa/", 303);
     }
     if (canAccessBackoffice(sess.user)) {
@@ -175,9 +177,47 @@ async function handleLoginGet(c: AppContext) {
     description: "Authentification sécurisée Back-Office et Opérateurs Accueil AJIR Cameroun 2027.",
     content: renderLoginView({ csrfToken }),
     csrfToken,
+    cspNonce: c.get("cspNonce"),
     flash,
   });
   return c.html(html);
+}
+
+interface LoginLockoutState {
+  attempts: number;
+  lockedUntil: number;
+}
+
+function computeLockoutBackoffMs(attempts: number): number {
+  if (attempts < 5) return 0;
+  if (attempts === 5) return 60_000;
+  if (attempts === 6) return 300_000;
+  if (attempts === 7) return 900_000;
+  return 1_800_000;
+}
+
+async function readLoginLockout(
+  db: D1Database,
+  username: string,
+  nowMs: number
+): Promise<LoginLockoutState> {
+  if (!username) return { attempts: 0, lockedUntil: 0 };
+  const row = await db
+    .prepare("SELECT value, expires_at FROM kv_cache WHERE key = ?")
+    .bind(`login_lockout:${username}`)
+    .first<{ value: string; expires_at: number | null }>();
+  if (!row || (row.expires_at !== null && row.expires_at <= nowMs)) {
+    return { attempts: 0, lockedUntil: 0 };
+  }
+  try {
+    const parsed = JSON.parse(row.value) as Partial<LoginLockoutState>;
+    return {
+      attempts: typeof parsed.attempts === "number" ? parsed.attempts : 0,
+      lockedUntil: typeof parsed.lockedUntil === "number" ? parsed.lockedUntil : 0,
+    };
+  } catch {
+    return { attempts: 0, lockedUntil: 0 };
+  }
 }
 
 async function handleLoginPost(c: AppContext) {
@@ -192,6 +232,7 @@ async function handleLoginPost(c: AppContext) {
         error: "Trop de tentatives de connexion. Merci de patienter une minute.",
       }),
       csrfToken,
+      cspNonce: c.get("cspNonce"),
     });
     return c.html(html, 429);
   }
@@ -199,6 +240,32 @@ async function handleLoginPost(c: AppContext) {
   const form = await c.req.formData();
   const username = strField(form, "username", 80).toLowerCase();
   const password = typeof form.get("password") === "string" ? String(form.get("password")) : "";
+  const nowMs = Date.now();
+
+  const lockState = await readLoginLockout(c.env.DB, username, nowMs);
+  if (username && lockState.lockedUntil > nowMs) {
+    await logAudit(c.env.DB, {
+      actorId: null,
+      action: "LOGIN_LOCKED",
+      targetType: "user",
+      targetId: username,
+      details: { attempts: lockState.attempts, locked_until: lockState.lockedUntil },
+      ipAddress: getClientIp(c),
+      nowMs,
+    });
+
+    const html = renderMinimalLayout({
+      title: `Connexion Back-Office · ${EVENT_META.brandName}`,
+      content: renderLoginView({
+        csrfToken,
+        username,
+        error: "Trop de tentatives échouées sur ce compte. Merci de patienter avant de réessayer.",
+      }),
+      csrfToken,
+      cspNonce: c.get("cspNonce"),
+    });
+    return c.html(html, 429);
+  }
 
   const user = username
     ? await c.env.DB.prepare("SELECT * FROM users WHERE username = ?")
@@ -206,12 +273,33 @@ async function handleLoginPost(c: AppContext) {
         .first<UserRecord>()
     : null;
 
-  const passwordOk =
-    user && user.is_active === 1
-      ? await verifyPassword(password, user.password_hash)
-      : false;
+  // Constant-work PBKDF2 check even on unknown or inactive username to prevent timing enumeration
+  const hashToVerify =
+    user && user.is_active === 1 ? user.password_hash : DUMMY_PASSWORD_HASH;
+  const verified = await verifyPassword(password || "invalid-empty-password", hashToVerify);
+  const passwordOk = Boolean(user && user.is_active === 1 && verified);
 
   if (!user || !passwordOk) {
+    if (username) {
+      const nextAttempts = lockState.attempts + 1;
+      const backoffMs = computeLockoutBackoffMs(nextAttempts);
+      const lockedUntil = backoffMs > 0 ? nowMs + backoffMs : 0;
+      const expiresAt = Math.max(lockedUntil, nowMs + 1_800_000);
+      await c.env.DB.prepare(
+        `INSERT INTO kv_cache (key, value, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET
+           value = excluded.value,
+           expires_at = excluded.expires_at`
+      )
+        .bind(
+          `login_lockout:${username}`,
+          JSON.stringify({ attempts: nextAttempts, lockedUntil }),
+          expiresAt
+        )
+        .run();
+    }
+
     await logAudit(c.env.DB, {
       actorId: user?.id ?? null,
       action: "LOGIN_FAILED",
@@ -219,6 +307,7 @@ async function handleLoginPost(c: AppContext) {
       targetId: username || "inconnu",
       details: { reason: !user ? "unknown_user" : user.is_active !== 1 ? "inactive" : "bad_password" },
       ipAddress: getClientIp(c),
+      nowMs,
     });
 
     const html = renderMinimalLayout({
@@ -229,16 +318,22 @@ async function handleLoginPost(c: AppContext) {
         error: "Identifiant ou mot de passe incorrect, ou compte désactivé.",
       }),
       csrfToken,
+      cspNonce: c.get("cspNonce"),
     });
     return c.html(html, 401);
   }
 
-  const nowMs = Date.now();
+  if (username) {
+    await c.env.DB.prepare("DELETE FROM kv_cache WHERE key = ?")
+      .bind(`login_lockout:${username}`)
+      .run();
+  }
+
   await c.env.DB.prepare("UPDATE users SET updated_at = ? WHERE id = ?")
     .bind(nowMs, user.id)
     .run();
 
-  const needs2fa = user.is_2fa_enabled === 1 || c.env.REQUIRE_ADMIN_2FA === "true";
+  const needs2fa = is2faRequiredForUser(c.env, user);
   await setAdminSessionCookie(c, user.id, !needs2fa);
 
   await logAudit(c.env.DB, {
@@ -274,14 +369,15 @@ async function render2faPage(
   c: AppContext,
   userRow: UserRecord,
   error?: string,
-  status: 200 | 401 = 200
+  status: 200 | 401 | 429 = 200
 ) {
   const csrfToken = c.get("csrfToken") ?? "";
   const flash = c.get("flash") ?? null;
   let secret = userRow.totp_secret;
   const needsSetup = userRow.is_2fa_enabled === 0;
+  const require2fa = is2faRequiredForUser(c.env, userRow);
 
-  if (needsSetup && !secret && c.env.REQUIRE_ADMIN_2FA === "true") {
+  if (needsSetup && !secret && require2fa) {
     secret = generateTotpSecret();
     await c.env.DB.prepare("UPDATE users SET totp_secret = ?, updated_at = ? WHERE id = ?")
       .bind(secret, Date.now(), userRow.id)
@@ -305,6 +401,7 @@ async function render2faPage(
       error,
     }),
     csrfToken,
+    cspNonce: c.get("cspNonce"),
     flash,
   });
   return c.html(html, status);
@@ -330,18 +427,22 @@ async function handle2faPost(c: AppContext) {
   const sess = c.get("adminSession");
   if (!sess) return c.redirect("/backoffice/login/", 303);
 
-  const rl = await rateLimit(c, "2fa", 12, 60);
   const userRow = await c.env.DB.prepare("SELECT * FROM users WHERE id = ? AND is_active = 1")
     .bind(sess.user.id)
     .first<UserRecord>();
   if (!userRow) return c.redirect("/backoffice/login/", 303);
 
-  if (!rl.allowed) {
+  const [rl, userRl] = await Promise.all([
+    rateLimit(c, "2fa", 12, 60),
+    rateLimitByKey(c.env.DB, `2fa_user:${userRow.id}`, 6, 300),
+  ]);
+
+  if (!rl.allowed || !userRl.allowed) {
     return render2faPage(
       c,
       userRow,
       "Trop de tentatives de validation 2FA. Patienter une minute.",
-      401
+      429
     );
   }
 
@@ -651,6 +752,7 @@ async function handleDashboardGet(c: AppContext) {
     channelBreakdown: Array.from(channelAcc.values()),
     recentAudits: recentAuditsRes.results ?? [],
     recentOrders,
+    cspNonce: c.get("cspNonce"),
   });
 
   return c.html(
@@ -660,6 +762,7 @@ async function handleDashboardGet(c: AppContext) {
       user: sess.user,
       content,
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
     })
@@ -791,9 +894,12 @@ async function handleParticipantsGet(c: AppContext) {
   const csrfToken = c.get("csrfToken") ?? "";
   const flash = c.get("flash") ?? null;
 
+  const cspNonce = c.get("cspNonce") ?? "";
+
   const content = renderParticipantsView({
     user: sess.user,
     csrfToken,
+    cspNonce,
     siteConfig,
     tickets,
     totalCount,
@@ -810,6 +916,7 @@ async function handleParticipantsGet(c: AppContext) {
       user: sess.user,
       content,
       csrfToken,
+      cspNonce,
       flash,
       notifications,
       searchQuery: q,
@@ -1164,6 +1271,7 @@ async function handleEmailPreviewGet(c: AppContext) {
   const siteConfig = await resolveSiteConfig(c);
   const notifications = await getBackofficeNotifications(c.env.DB);
   const csrfToken = c.get("csrfToken") ?? "";
+  const cspNonce = c.get("cspNonce") ?? "";
   return c.html(
     renderBackofficeLayout({
       title: `Aperçu Email Billet · ${EVENT_META.brandName}`,
@@ -1172,8 +1280,10 @@ async function handleEmailPreviewGet(c: AppContext) {
       content: renderEmailPreviewView({
         siteConfig,
         siteBaseUrl: c.env.SITE_BASE_URL,
+        cspNonce,
       }),
       csrfToken,
+      cspNonce,
       notifications,
     })
   );
@@ -1250,6 +1360,7 @@ async function handleOffersGet(c: AppContext) {
       user: sess.user,
       content,
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
     })
@@ -1316,6 +1427,7 @@ async function handleConfigGet(c: AppContext) {
       user: sess.user,
       content,
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
     })
@@ -1557,6 +1669,7 @@ async function handleHelpFaqGet(c: AppContext) {
         subscriberCount: subscribers.length,
       }),
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
     })
@@ -1608,13 +1721,14 @@ async function handleProfileGet(c: AppContext) {
           is_2fa_enabled: userRow.is_2fa_enabled,
         },
         csrfToken,
-        requireAdmin2fa: c.env.REQUIRE_ADMIN_2FA === "true",
+        requireAdmin2fa: is2faRequiredForUser(c.env, { ...userRow, is_2fa_enabled: 0 }),
         qrSvg: pendingQrSvg,
         allUsers: usersList,
         activeAdminCount,
         maxAdmins: Number(c.env.MAX_ADMIN_USERS) || 3,
       }),
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
     })
@@ -1749,7 +1863,7 @@ async function handleProfilePost(c: AppContext) {
   }
 
   if (action === "disable_2fa") {
-    if (c.env.REQUIRE_ADMIN_2FA === "true") {
+    if (c.env.REQUIRE_ADMIN_2FA === "true" && canAccessBackoffice(sess.user)) {
       return c.text(
         "La double authentification est obligatoire sur cet environnement.",
         403
@@ -2018,9 +2132,11 @@ async function handleMembershipsGet(c: AppContext) {
         counts,
         filters,
         csrfToken,
+        cspNonce: c.get("cspNonce"),
         shareUrl,
       }),
       csrfToken,
+      cspNonce: c.get("cspNonce"),
       flash,
       notifications,
       searchQuery: filters.q,

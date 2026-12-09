@@ -7,6 +7,13 @@
 
 export const PBKDF2_ITERATIONS = 100_000;
 
+/**
+ * Valid PBKDF2-SHA256 hash used exclusively to execute constant-work password verification
+ * when the requested username does not exist or is inactive (eliminates timing oracle).
+ */
+export const DUMMY_PASSWORD_HASH =
+  "pbkdf2_sha256$100000$000102030405060708090a0b0c0d0e0f$000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -129,8 +136,13 @@ async function hmacSignBytes(
   return new Uint8Array(sig);
 }
 
+export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const sig = await hmacSignBytes(secret, message, "SHA-256");
+  return toHex(sig);
+}
+
 /**
- * Return a 12-char uppercase HMAC-SHA256 signature preventing counterfeit QR codes.
+ * Return a 16-char (64-bit) uppercase HMAC-SHA256 signature preventing counterfeit QR codes.
  */
 export async function signTicketPayload(
   ticketUuid: string,
@@ -138,7 +150,7 @@ export async function signTicketPayload(
   secret: string
 ): Promise<string> {
   const sig = await hmacSignBytes(secret, `${ticketUuid}:${categoryCode}`, "SHA-256");
-  return toHex(sig).slice(0, 12).toUpperCase();
+  return toHex(sig).slice(0, 16).toUpperCase();
 }
 
 export async function verifyTicketSignature(
@@ -148,7 +160,7 @@ export async function verifyTicketSignature(
   secret: string
 ): Promise<boolean> {
   const cleaned = (providedSig || "").trim().toUpperCase();
-  if (!cleaned || cleaned.length !== 12) return false;
+  if (!cleaned || cleaned.length !== 16) return false;
   const expected = await signTicketPayload(ticketUuid, categoryCode, secret);
   return timingSafeEqualStrings(expected, cleaned);
 }

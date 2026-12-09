@@ -104,13 +104,14 @@ function parseStrictAmount(rawAmount: unknown): number | null {
 }
 
 /**
- * Fail-closed simulator check: NEVER active when ENVIRONMENT === "production".
+ * Fail-closed simulator check: ONLY active in explicit development/test with explicit opt-in.
  */
 export function isSimulatorActive(env: AppEnv): boolean {
-  if ((env.ENVIRONMENT || "").trim().toLowerCase() === "production") {
-    return false;
-  }
-  return env.CINETPAY_SANDBOX_SIMULATOR === "true";
+  const envName = (env.ENVIRONMENT || "").trim().toLowerCase();
+  return (
+    (envName === "development" || envName === "test") &&
+    env.CINETPAY_SANDBOX_SIMULATOR === "true"
+  );
 }
 
 export function assertCinetPayConfig(env: AppEnv): void {

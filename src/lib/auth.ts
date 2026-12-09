@@ -6,6 +6,7 @@
 import type { MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
+  hmacSha256Hex,
   randomHex,
   sha256Hex,
   signToken,
@@ -34,16 +35,42 @@ const BUYER_SESSION_TTL_SEC = 7 * 24 * 3600;
 const FLASH_TTL_SEC = 300;
 const CSRF_TTL_SEC = 24 * 3600;
 
+const MIN_SECRET_LENGTH = 32;
+const DISALLOWED_SECRET_FRAGMENTS = ["dev-only-fallback", "change-me"];
+
+function assertStrongSecret(name: string, raw: string | undefined): string {
+  const cleaned = (raw || "").trim();
+  const lower = cleaned.toLowerCase();
+  const hasDisallowed = DISALLOWED_SECRET_FRAGMENTS.some((frag) => lower.includes(frag));
+  if (cleaned.length < MIN_SECRET_LENGTH || hasDisallowed) {
+    throw new Error(
+      `CONFIGURATION_ERROR: Secret ${name} manquant ou trop faible (${MIN_SECRET_LENGTH} caractères minimum requis).`
+    );
+  }
+  return cleaned;
+}
+
 export function getSessionSecret(env: AppEnv): string {
-  return (
-    (env.SESSION_SECRET || "").trim() ||
-    (env.QR_SIGNING_SECRET || "").trim() ||
-    "dev-only-fallback-session-secret-change-in-prod"
-  );
+  return assertStrongSecret("SESSION_SECRET", env.SESSION_SECRET);
 }
 
 export function getQrSecret(env: AppEnv): string {
-  return (env.QR_SIGNING_SECRET || "").trim() || getSessionSecret(env);
+  return assertStrongSecret("QR_SIGNING_SECRET", env.QR_SIGNING_SECRET);
+}
+
+export function getDownloadSecret(env: AppEnv): string {
+  return assertStrongSecret("DOWNLOAD_SIGNING_SECRET", env.DOWNLOAD_SIGNING_SECRET);
+}
+
+export function assertRuntimeSecrets(env: AppEnv): void {
+  const s = getSessionSecret(env);
+  const q = getQrSecret(env);
+  const d = getDownloadSecret(env);
+  if (s === q || s === d || q === d) {
+    throw new Error(
+      "CONFIGURATION_ERROR: SESSION_SECRET, QR_SIGNING_SECRET et DOWNLOAD_SIGNING_SECRET doivent être strictement distincts."
+    );
+  }
 }
 
 export function isSecureRequest(c: AppContext): boolean {
@@ -90,6 +117,23 @@ export function canAccessCheckin(user: PublicUser | null | undefined): boolean {
   );
 }
 
+export function is2faRequiredForUser(
+  env: AppEnv,
+  user: {
+    role: PublicUser["role"];
+    is_superuser: number | boolean;
+    is_2fa_enabled: number | boolean;
+  }
+): boolean {
+  return (
+    Boolean(user.is_2fa_enabled) ||
+    (env.REQUIRE_ADMIN_2FA === "true" &&
+      (user.role === "TECH_ADMIN" ||
+        user.role === "FINANCE_ADMIN" ||
+        Boolean(user.is_superuser)))
+  );
+}
+
 function emptyBuyerSession(nowMs = Date.now()): BuyerSession {
   return {
     authorized_orders: [],
@@ -105,6 +149,7 @@ export const attachSession: MiddlewareHandler<{
   Bindings: AppEnv;
   Variables: AppVariables;
 }> = async (c, next) => {
+  assertRuntimeSecrets(c.env);
   const nowMs = Date.now();
   const secret = getSessionSecret(c.env);
   const secure = isSecureRequest(c);
@@ -415,28 +460,27 @@ function rejectCsrf(c: AppContext, message: string): Response {
 }
 
 /**
- * Fixed-window D1 rate limiter keyed by route key + CF-Connecting-IP.
+ * Fixed-window D1 rate limiter keyed by an explicit arbitrary key.
  */
-export async function rateLimit(
-  c: AppContext,
-  key: string,
+export async function rateLimitByKey(
+  db: D1Database,
+  fullKey: string,
   maxReq: number,
   windowSec: number
 ): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
   const nowMs = Date.now();
   const windowMs = Math.max(1, Math.round(windowSec)) * 1000;
   const nextReset = nowMs + windowMs;
-  const ip = getClientIp(c);
-  const fullKey = `${key}:${ip}`;
 
-  const row = await c.env.DB.prepare(
-    `INSERT INTO rate_limits (key, count, reset_at)
-     VALUES (?, 1, ?)
-     ON CONFLICT(key) DO UPDATE SET
-       count = CASE WHEN rate_limits.reset_at <= ? THEN 1 ELSE rate_limits.count + 1 END,
-       reset_at = CASE WHEN rate_limits.reset_at <= ? THEN ? ELSE rate_limits.reset_at END
-     RETURNING count, reset_at`
-  )
+  const row = await db
+    .prepare(
+      `INSERT INTO rate_limits (key, count, reset_at)
+       VALUES (?, 1, ?)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_at <= ? THEN 1 ELSE rate_limits.count + 1 END,
+         reset_at = CASE WHEN rate_limits.reset_at <= ? THEN ? ELSE rate_limits.reset_at END
+       RETURNING count, reset_at`
+    )
     .bind(fullKey, nextReset, nowMs, nowMs, nextReset)
     .first<{ count: number; reset_at: number }>();
 
@@ -447,6 +491,58 @@ export async function rateLimit(
     remaining: Math.max(0, maxReq - count),
     resetAt,
   };
+}
+
+/**
+ * Fixed-window D1 rate limiter keyed by route key + CF-Connecting-IP.
+ */
+export async function rateLimit(
+  c: AppContext,
+  key: string,
+  maxReq: number,
+  windowSec: number
+): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  const ip = getClientIp(c);
+  return rateLimitByKey(c.env.DB, `${key}:${ip}`, maxReq, windowSec);
+}
+
+/**
+ * Verify Cloudflare Turnstile token when TURNSTILE_SECRET_KEY is configured.
+ */
+export async function verifyTurnstileIfConfigured(
+  c: AppContext,
+  tokenRaw: unknown
+): Promise<boolean> {
+  const secret = (c.env.TURNSTILE_SECRET_KEY || "").trim();
+  if (!secret) return true;
+
+  const token = typeof tokenRaw === "string" ? tokenRaw.trim() : "";
+  if (!token) return false;
+
+  try {
+    const body = new URLSearchParams({
+      secret,
+      response: token,
+      remoteip: getClientIp(c),
+    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        signal: controller.signal,
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { success?: boolean };
+      return data.success === true;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
 }
 
 function wantsJson(c: AppContext): boolean {
@@ -470,8 +566,7 @@ export const requireBackoffice: MiddlewareHandler<{
     }
     return c.text("Accès réservé aux administrateurs AJIR habilités.", 403);
   }
-  const require2fa = c.env.REQUIRE_ADMIN_2FA === "true" || sess.user.is_2fa_enabled;
-  if (require2fa && !sess.otp_verified) {
+  if (is2faRequiredForUser(c.env, sess.user) && !sess.otp_verified) {
     return c.redirect("/backoffice/2fa/");
   }
   await next();
@@ -489,8 +584,7 @@ export const requireFinance: MiddlewareHandler<{
   if (!canAccessFinance(sess.user)) {
     return c.text("Seul le Pôle Finance peut effectuer cette action.", 403);
   }
-  const require2fa = c.env.REQUIRE_ADMIN_2FA === "true" || sess.user.is_2fa_enabled;
-  if (require2fa && !sess.otp_verified) {
+  if (is2faRequiredForUser(c.env, sess.user) && !sess.otp_verified) {
     return c.redirect("/backoffice/2fa/");
   }
   await next();
@@ -507,6 +601,9 @@ export const requireCheckin: MiddlewareHandler<{
   }
   if (!canAccessCheckin(sess.user)) {
     return c.text("Accès réservé aux opérateurs d'accueil.", 403);
+  }
+  if (is2faRequiredForUser(c.env, sess.user) && !sess.otp_verified) {
+    return c.redirect("/backoffice/2fa/");
   }
   await next();
 };
@@ -539,8 +636,11 @@ export async function signDownloadTarget(
   expiresAtMs: number,
   secret: string
 ): Promise<string> {
-  const digest = await sha256Hex(`${secret}:${targetId.trim().toUpperCase()}:${expiresAtMs}`);
-  return digest.slice(0, 24).toUpperCase();
+  const mac = await hmacSha256Hex(
+    secret,
+    `download:${targetId.trim().toUpperCase()}:${expiresAtMs}`
+  );
+  return mac.slice(0, 32).toUpperCase();
 }
 
 export async function buildSignedDownloadUrl(
@@ -566,7 +666,7 @@ export async function verifySignedDownloadSig(
 ): Promise<boolean> {
   const exp = Number(expParam);
   const sig = (sigParam || "").trim().toUpperCase();
-  if (!Number.isFinite(exp) || exp < nowMs || !sig || sig.length !== 24) {
+  if (!Number.isFinite(exp) || exp < nowMs || !sig || sig.length !== 32) {
     return false;
   }
   const expected = await signDownloadTarget(targetId, exp, secret);

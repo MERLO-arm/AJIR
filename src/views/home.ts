@@ -31,6 +31,7 @@ export interface HomePageParams {
   categories: PublicCategoryAvailability[];
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
   turnstileSiteKey?: string;
   formValues?: {
@@ -46,6 +47,7 @@ export interface HomePageParams {
 export interface PrelaunchPageParams {
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   turnstileSiteKey?: string;
   formValues?: {
     firstName?: string;
@@ -1216,7 +1218,7 @@ export function renderHomePage(params: HomePageParams): string {
   </a>
 
   <script src="/js/ai-assistant.js" defer></script>
-  <script>
+  <script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
     (function () {
       var header = document.getElementById('teHeader');
       var backBtn = document.getElementById('backToTopBtn');
@@ -1508,7 +1510,7 @@ export function renderPrelaunchPage(params: PrelaunchPageParams): string {
     </div>
   </div>
 
-  <script>
+  <script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
     (function () {
       var target = new Date("2027-01-15T09:00:00+01:00").getTime();
       function pad(n) { return String(n).padStart(2, "0"); }

@@ -2,7 +2,8 @@ import { SELF, env } from "cloudflare:test";
 import { strFromU8, unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { app } from "../src/index";
-import { buildSignedDownloadUrl, getQrSecret } from "../src/lib/auth";
+import { buildSignedDownloadUrl, getDownloadSecret, getQrSecret } from "../src/lib/auth";
+import { isSimulatorActive } from "../src/lib/cinetpay";
 import { generateTotpSecret, signTicketPayload } from "../src/lib/crypto";
 import {
   AppError,
@@ -305,23 +306,62 @@ async function resetTestDb(): Promise<void> {
     env.DB.prepare("DELETE FROM promo_codes"),
     env.DB.prepare("DELETE FROM users WHERE username NOT IN ('elizabeth', 'armel', 'accueil')"),
     env.DB.prepare(
-      `UPDATE users
-       SET password_hash = ?, role = 'FINANCE_ADMIN', is_superuser = 0, is_active = 1,
-           totp_secret = '', is_2fa_enabled = 0, last_totp_step = 0, updated_at = ?
-       WHERE username = 'elizabeth'`
-    ).bind(SEED_PASSWORDS.elizabeth, now),
+      `INSERT INTO users (
+         id, username, password_hash, first_name, last_name, email, phone,
+         role, is_superuser, is_active, totp_secret, is_2fa_enabled, last_totp_step,
+         created_at, updated_at
+       ) VALUES (
+         1, 'elizabeth', ?, 'Élizabeth', 'Bineli', 'finance@ajir-cameroun.com', '',
+         'FINANCE_ADMIN', 0, 1, '', 0, 0, ?, ?
+       )
+       ON CONFLICT(username) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         role = 'FINANCE_ADMIN',
+         is_superuser = 0,
+         is_active = 1,
+         totp_secret = '',
+         is_2fa_enabled = 0,
+         last_totp_step = 0,
+         updated_at = excluded.updated_at`
+    ).bind(SEED_PASSWORDS.elizabeth, now, now),
     env.DB.prepare(
-      `UPDATE users
-       SET password_hash = ?, role = 'TECH_ADMIN', is_superuser = 0, is_active = 1,
-           totp_secret = '', is_2fa_enabled = 0, last_totp_step = 0, updated_at = ?
-       WHERE username = 'armel'`
-    ).bind(SEED_PASSWORDS.armel, now),
+      `INSERT INTO users (
+         id, username, password_hash, first_name, last_name, email, phone,
+         role, is_superuser, is_active, totp_secret, is_2fa_enabled, last_totp_step,
+         created_at, updated_at
+       ) VALUES (
+         2, 'armel', ?, 'Armel', 'Pôle Technique', 'tech@ajir-cameroun.com', '',
+         'TECH_ADMIN', 0, 1, '', 0, 0, ?, ?
+       )
+       ON CONFLICT(username) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         role = 'TECH_ADMIN',
+         is_superuser = 0,
+         is_active = 1,
+         totp_secret = '',
+         is_2fa_enabled = 0,
+         last_totp_step = 0,
+         updated_at = excluded.updated_at`
+    ).bind(SEED_PASSWORDS.armel, now, now),
     env.DB.prepare(
-      `UPDATE users
-       SET password_hash = ?, role = 'CHECKIN_OPERATOR', is_superuser = 0, is_active = 1,
-           totp_secret = '', is_2fa_enabled = 0, last_totp_step = 0, updated_at = ?
-       WHERE username = 'accueil'`
-    ).bind(SEED_PASSWORDS.accueil, now),
+      `INSERT INTO users (
+         id, username, password_hash, first_name, last_name, email, phone,
+         role, is_superuser, is_active, totp_secret, is_2fa_enabled, last_totp_step,
+         created_at, updated_at
+       ) VALUES (
+         3, 'accueil', ?, 'Équipe', 'Accueil', 'accueil@ajir-cameroun.com', '',
+         'CHECKIN_OPERATOR', 0, 1, '', 0, 0, ?, ?
+       )
+       ON CONFLICT(username) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         role = 'CHECKIN_OPERATOR',
+         is_superuser = 0,
+         is_active = 1,
+         totp_secret = '',
+         is_2fa_enabled = 0,
+         last_totp_step = 0,
+         updated_at = excluded.updated_at`
+    ).bind(SEED_PASSWORDS.accueil, now, now),
     env.DB.prepare(
       `UPDATE site_configuration
        SET sales_open = 1, lists_frozen = 0, absorb_cinetpay_fees = 1,
@@ -644,12 +684,12 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
       const idorSingleRes = await anon.get(`/billets/billet/${tickets[0].ticket_code}/pdf`);
       expect(idorSingleRes.status).toBe(403);
 
-      const secret = getQrSecret(env);
+      const downloadSecret = getDownloadSecret(env);
       const signedOrderUrl = await buildSignedDownloadUrl(
         BASE_ORIGIN,
         `/billets/commande/${orderRef}/pdf`,
         orderRef,
-        secret
+        downloadSecret
       );
       const signedOrderPdf = await anon.get(signedOrderUrl);
       expect(signedOrderPdf.status).toBe(200);
@@ -661,11 +701,14 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
         BASE_ORIGIN,
         `/billets/billet/${tickets[1].ticket_code}/pdf`,
         tickets[1].ticket_code,
-        secret
+        downloadSecret
       );
       const signedSinglePdf = await anon.get(signedSingleUrl);
       expect(signedSinglePdf.status).toBe(200);
       expect(signedSinglePdf.headers.get("Content-Type")).toBe("application/pdf");
+
+      // Signature QR 16 caractères hex et rejet d'une signature falsifiée
+      expect(tickets[0].qr_signature).toMatch(/^[0-9A-F]{16}$/);
 
       // 6. Vérification publique QR /billets/pass/:code/?sig=...
       const passValidRes = await anon.get(
@@ -677,7 +720,7 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
       expect(passValidHtml).not.toContain("jean.mballa@example.cm");
 
       const passForgedRes = await anon.get(
-        `/billets/pass/${tickets[0].ticket_code}/?sig=DEADBEEF0000`
+        `/billets/pass/${tickets[0].ticket_code}/?sig=DEADBEEF00001111`
       );
       expect(passForgedRes.status).toBe(200);
       expect(await passForgedRes.text()).toContain("Signature invalide ou billet introuvable");
@@ -1657,7 +1700,7 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
       expect(validRes.status).toBe(200);
       const confirmHtml = await validRes.text();
       expect(stripHtmlTags(confirmHtml)).toContain("Candidature d'adhésion enregistrée");
-      const refMatch = confirmHtml.match(/AJIR-ADH-[0-9A-F]{8}/);
+      const refMatch = confirmHtml.match(/AJIR-ADH-[0-9A-F]{12}/);
       expect(refMatch).not.toBeNull();
       const ref = refMatch![0];
 
@@ -1732,6 +1775,206 @@ describe("AJIR Cameroun 2027 — Suite QA workerd intégrale", () => {
       expect(csvText).toContain(ref);
       expect(csvText).toContain("Acceptée");
       expect(csvText).toContain("'=SUM(A1:A2) PME Logistique");
+    });
+
+    it("ferme le simulateur en mode fail-closed et rejette les secrets manquants, faibles ou partagés", async () => {
+      // 1. Liste blanche stricte du simulateur
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "", CINETPAY_SANDBOX_SIMULATOR: "true" })).toBe(false);
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "staging", CINETPAY_SANDBOX_SIMULATOR: "true" })).toBe(false);
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "production", CINETPAY_SANDBOX_SIMULATOR: "true" })).toBe(false);
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "development", CINETPAY_SANDBOX_SIMULATOR: "false" })).toBe(false);
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "development", CINETPAY_SANDBOX_SIMULATOR: "true" })).toBe(true);
+      expect(isSimulatorActive({ ...env, ENVIRONMENT: "test", CINETPAY_SANDBOX_SIMULATOR: "true" })).toBe(true);
+
+      // 2. Fail-closed si secret manquant, trop court ou identique
+      const badEnvConfigs: AppEnv[] = [
+        { ...env, ENVIRONMENT: "production", SESSION_SECRET: "" },
+        { ...env, ENVIRONMENT: "production", QR_SIGNING_SECRET: "short" },
+        { ...env, ENVIRONMENT: "production", DOWNLOAD_SIGNING_SECRET: "change-me-secret-minimum-32-chars-00" },
+        {
+          ...env,
+          ENVIRONMENT: "production",
+          QR_SIGNING_SECRET: env.SESSION_SECRET,
+        },
+      ];
+
+      for (const badEnv of badEnvConfigs) {
+        const { ctx } = createExecCtx();
+        const res = await app.fetch(
+          new Request(`${BASE_ORIGIN}/`, { headers: { Accept: "text/html" } }),
+          badEnv,
+          ctx
+        );
+        expect(res.status).toBe(500);
+      }
+
+      // 3. Un lien de téléchargement signé avec QR_SIGNING_SECRET (au lieu de DOWNLOAD_SIGNING_SECRET) doit échouer
+      const qrSecretOnly = getQrSecret(env);
+      const forgedWithQrSecret = await buildSignedDownloadUrl(
+        BASE_ORIGIN,
+        "/billets/commande/AJIR-112233445566/pdf",
+        "AJIR-112233445566",
+        qrSecretOnly
+      );
+      const client = new BrowserClient();
+      const rejectRes = await client.get(forgedWithQrSecret);
+      expect(rejectRes.status).toBe(403);
+    });
+
+    it("impose REQUIRE_ADMIN_2FA=true aux administrateurs Back-Office tout en laissant l'opérateur accueil accéder au scan", async () => {
+      const env2fa: AppEnv = {
+        ...env,
+        REQUIRE_ADMIN_2FA: "true",
+      };
+      const makeFetcher = (customEnv: AppEnv) => async (req: Request) => {
+        const { ctx } = createExecCtx();
+        return app.fetch(req, customEnv, ctx);
+      };
+
+      // Admin TECH_ADMIN sans 2FA configurée -> redirigé vers /backoffice/2fa/ + clé générée + QR SVG
+      const armel = new BrowserClient(makeFetcher(env2fa));
+      const loginArmel = await armel.login("armel", "AjirTech2027!");
+      expect(loginArmel.status).toBe(303);
+      expect(loginArmel.headers.get("Location")).toBe("/backoffice/2fa/");
+
+      const page2fa = await armel.get("/backoffice/2fa/");
+      expect(page2fa.status).toBe(200);
+      const html2fa = await page2fa.text();
+      expect(html2fa).toContain("<svg");
+
+      // Accès direct backoffice bloqué tant que TOTP non validé
+      const blockedBo = await armel.get("/backoffice/");
+      expect(blockedBo.status).toBe(302);
+      expect(blockedBo.headers.get("Location")).toBe("/backoffice/2fa/");
+
+      // Opérateur accueil exempté tant qu'il n'active pas lui-même la 2FA
+      const accueil = new BrowserClient(makeFetcher(env2fa));
+      const loginAccueil = await accueil.login("accueil", "AjirScan2027!");
+      expect(loginAccueil.status).toBe(303);
+      expect(loginAccueil.headers.get("Location")).toBe("/checkin/");
+    });
+
+    it("applique des nonces CSP uniques par requête sans unsafe-inline dans script-src ni gestionnaires inline", async () => {
+      const client = new BrowserClient();
+      const nonces = new Set<string>();
+
+      const assertStrictCspPage = async (urlPath: string) => {
+        const res = await client.get(urlPath);
+        expect(res.status).toBe(200);
+        const csp = res.headers.get("Content-Security-Policy") || "";
+        const scriptSrcMatch = csp.match(/script-src\s+([^;]+)/i);
+        expect(scriptSrcMatch).not.toBeNull();
+        const scriptSrc = scriptSrcMatch![1];
+        expect(scriptSrc).not.toContain("'unsafe-inline'");
+
+        const nonceMatch = scriptSrc.match(/'nonce-([^']+)'/);
+        expect(nonceMatch).not.toBeNull();
+        const nonce = nonceMatch![1];
+        expect(nonce.length).toBeGreaterThanOrEqual(16);
+        nonces.add(nonce);
+
+        const html = await res.text();
+        expect(html).not.toMatch(/\son(?:click|change|submit|input|load|error|keyup|keydown)=/i);
+
+        const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+        let match: RegExpExecArray | null;
+        while ((match = scriptRegex.exec(html)) !== null) {
+          const attrs = match[1] || "";
+          const body = (match[2] || "").trim();
+          if (body.length > 0 && !/\bsrc\s*=/i.test(attrs)) {
+            expect(attrs).toContain(`nonce="${nonce}"`);
+          }
+        }
+      };
+
+      await assertStrictCspPage("/");
+      await assertStrictCspPage("/rejoindre/");
+      await assertStrictCspPage("/billets/acheter/");
+
+      const armel = new BrowserClient();
+      await armel.login("armel", "AjirTech2027!");
+      for (const boPath of [
+        "/backoffice/",
+        "/backoffice/participants/",
+        "/backoffice/profil/",
+        "/backoffice/adhesions/",
+      ]) {
+        const res = await armel.get(boPath);
+        expect(res.status).toBe(200);
+        const csp = res.headers.get("Content-Security-Policy") || "";
+        const scriptSrc = csp.match(/script-src\s+([^;]+)/i)?.[1] || "";
+        expect(scriptSrc).not.toContain("'unsafe-inline'");
+        const nonce = scriptSrc.match(/'nonce-([^']+)'/)?.[1] || "";
+        expect(nonce.length).toBeGreaterThanOrEqual(16);
+        nonces.add(nonce);
+        const html = await res.text();
+        expect(html).not.toMatch(/\son(?:click|change|submit|input|load|error|keyup|keydown)=/i);
+        const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+        let match: RegExpExecArray | null;
+        while ((match = scriptRegex.exec(html)) !== null) {
+          const attrs = match[1] || "";
+          const body = (match[2] || "").trim();
+          if (body.length > 0 && !/\bsrc\s*=/i.test(attrs)) {
+            expect(attrs).toContain(`nonce="${nonce}"`);
+          }
+        }
+      }
+
+      // Chaque réponse HTML doit recevoir un nonce distinct
+      expect(nonces.size).toBe(7);
+    });
+
+    it("verrouille un compte après 5 échecs de connexion multi-IP et limite le scan public /billets/pass/", async () => {
+      // 1. Verrouillage par compte armel même avec des IP différentes (CF-Connecting-IP rotatifs)
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const attacker = new BrowserClient();
+        const failRes = await attacker.postForm(
+          "/backoffice/login/",
+          { username: "armel", password: `WrongPassword${attempt}!` },
+          {
+            csrfViaFormField: true,
+            headers: { "CF-Connecting-IP": `203.0.113.${attempt}` },
+          }
+        );
+        expect(failRes.status).toBe(401);
+      }
+
+      // 6e tentative sur armel depuis une nouvelle IP -> 429 LOGIN_LOCKED
+      const attacker6 = new BrowserClient();
+      const lockedRes = await attacker6.postForm(
+        "/backoffice/login/",
+        { username: "armel", password: "AjirTech2027!" },
+        {
+          csrfViaFormField: true,
+          headers: { "CF-Connecting-IP": "203.0.113.99" },
+        }
+      );
+      expect(lockedRes.status).toBe(429);
+      expect(await lockedRes.text()).toContain("Trop de tentatives échouées sur ce compte");
+      expect(await waitForAuditAction("LOGIN_LOCKED", "armel")).toBe(true);
+
+      // Utilisateur inexistant : exécute sans fuite et retourne 401 générique
+      const unknownClient = new BrowserClient();
+      const unknownRes = await unknownClient.postForm(
+        "/backoffice/login/",
+        { username: "ghost_admin", password: "SomePassword123!" },
+        { csrfViaFormField: true }
+      );
+      expect(unknownRes.status).toBe(401);
+
+      // 2. Rate limiting dédié sur GET /billets/pass/:code (max 30 / 60s)
+      const passClient = new BrowserClient();
+      for (let i = 0; i < 30; i++) {
+        const res = await passClient.get("/billets/pass/AJ-G-00001111/?sig=0000000000000000", {
+          "CF-Connecting-IP": "198.51.100.77",
+        });
+        expect(res.status).toBe(200);
+      }
+      const blockedPass = await passClient.get(
+        "/billets/pass/AJ-G-00001111/?sig=0000000000000000",
+        { "CF-Connecting-IP": "198.51.100.77" }
+      );
+      expect(blockedPass.status).toBe(429);
     });
   });
 });

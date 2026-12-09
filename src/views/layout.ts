@@ -33,6 +33,7 @@ export interface PublicLayoutOptions {
   extraScripts?: string;
   activeNav?: string;
   showAiAssistant?: boolean;
+  cspNonce?: string;
 }
 
 export interface MinimalLayoutOptions {
@@ -45,6 +46,7 @@ export interface MinimalLayoutOptions {
   extraScripts?: string;
   bodyClass?: string;
   darkSurface?: boolean;
+  cspNonce?: string;
 }
 
 export interface BackofficeLayoutOptions {
@@ -65,6 +67,7 @@ export interface BackofficeLayoutOptions {
   searchQuery?: string;
   extraHead?: string;
   extraScripts?: string;
+  cspNonce?: string;
 }
 
 const GOOGLE_FONTS_LINK =
@@ -285,7 +288,7 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
       : ""
   }
 
-  <script>
+  <script${options.cspNonce ? ` nonce="${escapeHtml(options.cspNonce)}"` : ""}>
     (function () {
       var btn = document.getElementById("ajir-mobile-menu-btn");
       var drawer = document.getElementById("ajir-mobile-drawer");
@@ -741,8 +744,18 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
     </main>
   </div>
 
-  <script>
+  <script${options.cspNonce ? ` nonce="${escapeHtml(options.cspNonce)}"` : ""}>
     document.addEventListener('DOMContentLoaded', function () {
+      // Declarative CSP-safe visibility toggles
+      document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-toggle-target');
+          if (!targetId) return;
+          var target = document.getElementById(targetId);
+          if (target) target.classList.toggle('hidden');
+        });
+      });
+
       // Mobile sidebar drawer
       var sidebar = document.getElementById('bo-sidebar');
       var sidebarBackdrop = document.getElementById('bo-sidebar-backdrop');

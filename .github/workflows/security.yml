@@ -1,0 +1,65 @@
+name: Security & Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Build, Typecheck, Tests & Security Guards
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify production defaults in wrangler.jsonc
+        run: |
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync("wrangler.jsonc", "utf8");
+            const cfg = JSON.parse(raw);
+            if (cfg.vars?.ENVIRONMENT !== "production") {
+              throw new Error("wrangler.jsonc ENVIRONMENT must be production");
+            }
+            if (cfg.vars?.CINETPAY_SANDBOX_SIMULATOR !== "false") {
+              throw new Error("wrangler.jsonc CINETPAY_SANDBOX_SIMULATOR must be false");
+            }
+            if (cfg.vars?.REQUIRE_ADMIN_2FA !== "true") {
+              throw new Error("wrangler.jsonc REQUIRE_ADMIN_2FA must be true");
+            }
+            console.log("wrangler.jsonc production defaults verified.");
+          '
+
+      - name: Build CSS assets
+        run: npm run build
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run workerd Vitest suite
+        run: npm test
+
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

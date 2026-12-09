@@ -55,6 +55,7 @@ export interface MembershipFormValues {
 
 export interface MembershipFormPageParams {
   csrfToken: string;
+  cspNonce?: string;
   siteConfig: SiteConfigRecord;
   siteBaseUrl: string;
   turnstileSiteKey?: string;
@@ -66,6 +67,7 @@ export interface MembershipConfirmationParams {
   application: MembershipApplicationRecord;
   siteConfig: SiteConfigRecord;
   siteBaseUrl: string;
+  cspNonce?: string;
 }
 
 export interface BackofficeMembershipsParams {
@@ -84,6 +86,7 @@ export interface BackofficeMembershipsParams {
     grade: string;
   };
   csrfToken: string;
+  cspNonce?: string;
   shareUrl: string;
 }
 
@@ -569,7 +572,7 @@ export function renderMembershipFormPage(params: MembershipFormPageParams): stri
   </div>
 </div>
 
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
 (function () {
   var textarea = document.getElementById("motivation");
   var counter = document.getElementById("motivation-counter");
@@ -737,7 +740,7 @@ export function renderMembershipConfirmationPage(params: MembershipConfirmationP
   </div>
 </div>
 
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
 (function () {
   var btn = document.getElementById("copy-confirm-share-btn");
   var lbl = document.getElementById("copy-confirm-share-lbl");
@@ -1033,7 +1036,7 @@ export function renderBackofficeMembershipsView(params: BackofficeMembershipsPar
   </div>
 </div>
 
-<script>
+<script${params.cspNonce ? ` nonce="${escapeHtml(params.cspNonce)}"` : ""}>
 (function () {
   var btn = document.getElementById("bo-copy-join-link");
   var lbl = document.getElementById("bo-copy-join-lbl");

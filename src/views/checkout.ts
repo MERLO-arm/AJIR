@@ -71,7 +71,9 @@ export interface CheckoutPageProps {
   pendingOrderRef?: string | null;
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
+  turnstileSiteKey?: string;
 }
 
 function renderAttendeeFieldset(
@@ -507,6 +509,15 @@ export function renderCheckoutPage(props: CheckoutPageProps): string {
       </div>
     </div>
 
+    ${
+      props.turnstileSiteKey
+        ? `<div class="cf-turnstile flex justify-center pt-3" data-sitekey="${escapeHtml(
+            props.turnstileSiteKey
+          )}"></div>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+        : ""
+    }
+
     <!-- Desktop CTA Button (>= 640px) -->
     <button type="submit"
             id="ajir-checkout-submit"
@@ -583,6 +594,7 @@ export function renderCheckoutPage(props: CheckoutPageProps): string {
     bodyClass: "min-h-screen bg-[#FAF7F0] text-[#1C2833] antialiased selection:bg-[#B8862B]/20",
     extraHead: CHECKOUT_EXTRA_HEAD,
     extraScripts: '<script src="/js/checkout.js" defer></script>',
+    cspNonce: props.cspNonce,
   });
 }
 
@@ -592,6 +604,7 @@ export interface OrderStatusPageProps {
   signedQuery: string;
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
 }
 
@@ -736,6 +749,7 @@ export function renderOrderStatusPage(props: OrderStatusPageProps): string {
     title: `Confirmation ${order.reference} — AJIR Cameroun`,
     content,
     csrfToken: props.csrfToken,
+    cspNonce: props.cspNonce,
     flash: props.flash,
     siteConfig: props.siteConfig,
     showAiAssistant: false,
@@ -748,6 +762,7 @@ export interface RecoverTicketPageProps {
   error?: string | null;
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
 }
 
@@ -830,6 +845,7 @@ export function renderRecoverTicketPage(props: RecoverTicketPageProps): string {
     title: "Retrouver mon billet — AJIR Cameroun",
     content,
     csrfToken: props.csrfToken,
+    cspNonce: props.cspNonce,
     flash: props.flash,
     siteConfig: props.siteConfig,
     showAiAssistant: false,
@@ -842,6 +858,7 @@ export interface TicketVerifyPageProps {
   canDownloadPdf: boolean;
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
 }
 
@@ -998,6 +1015,7 @@ export function renderTicketVerifyPage(props: TicketVerifyPageProps): string {
     title: `Vérification Pass Officiel — ${EVENT_META.title}`,
     content,
     csrfToken: props.csrfToken,
+    cspNonce: props.cspNonce,
     flash: props.flash,
     siteConfig: props.siteConfig,
     showAiAssistant: false,
@@ -1077,6 +1095,7 @@ export interface SimulatorPageProps {
   order: OrderWithDetails;
   siteConfig: SiteConfigRecord;
   csrfToken: string;
+  cspNonce?: string;
   flash?: FlashMessage | null;
 }
 
@@ -1150,6 +1169,7 @@ export function renderSimulatorPage(props: SimulatorPageProps): string {
     title: `Simulateur Sandbox CinetPay — ${order.reference}`,
     content,
     csrfToken: props.csrfToken,
+    cspNonce: props.cspNonce,
     flash: props.flash,
     bodyClass: "min-h-screen bg-[#FAF7F0] text-[#1C2833] antialiased",
   });
@@ -1164,6 +1184,7 @@ export interface PaymentErrorViewProps {
   secondaryLabel?: string;
   siteConfig?: SiteConfigRecord;
   csrfToken?: string;
+  cspNonce?: string;
 }
 
 export function renderPaymentErrorView(props: PaymentErrorViewProps): string {
@@ -1203,6 +1224,7 @@ export function renderPaymentErrorView(props: PaymentErrorViewProps): string {
     title: `${props.title} — AJIR Cameroun 2027`,
     content,
     csrfToken: props.csrfToken,
+    cspNonce: props.cspNonce,
     bodyClass: "min-h-screen bg-[#FAF7F0] text-[#1C2833] antialiased",
   });
 }
@@ -1210,6 +1232,7 @@ export function renderPaymentErrorView(props: PaymentErrorViewProps): string {
 export function renderPaymentReturnNeutralPage(params: {
   siteConfig: SiteConfigRecord;
   csrfToken?: string;
+  cspNonce?: string;
 }): string {
   const supportEmail = params.siteConfig.support_email || EVENT_META.defaultSupportEmail;
   const supportPhone = params.siteConfig.support_phone || EVENT_META.defaultSupportPhone;
@@ -1253,6 +1276,7 @@ export function renderPaymentReturnNeutralPage(params: {
     title: "Retour de paiement — AJIR Cameroun 2027",
     content,
     csrfToken: params.csrfToken,
+    cspNonce: params.cspNonce,
     siteConfig: params.siteConfig,
     showAiAssistant: false,
   });
@@ -1263,6 +1287,7 @@ export function renderAccessDeniedPage(params: {
   message: string;
   siteConfig: SiteConfigRecord;
   csrfToken?: string;
+  cspNonce?: string;
 }): string {
   const content = `<div class="bg-[#F6F1E7] min-h-[75vh]">
   <div class="max-w-lg mx-auto px-4 py-12">
@@ -1287,6 +1312,7 @@ export function renderAccessDeniedPage(params: {
     title: `${params.title} — AJIR Cameroun 2027`,
     content,
     csrfToken: params.csrfToken,
+    cspNonce: params.cspNonce,
     siteConfig: params.siteConfig,
     showAiAssistant: false,
   });

@@ -505,7 +505,7 @@ export async function createPendingOrder(
     );
   }
 
-  const reference = `AJIR-${randomHex(4).toUpperCase()}`;
+  const reference = `AJIR-${randomHex(6).toUpperCase()}`;
   const expiresAt = nowMs + 15 * 60 * 1000;
 
   const statements: D1PreparedStatement[] = [];
@@ -690,8 +690,7 @@ export async function fulfillPaidOrderWithStatus(
     const org = (attendee?.organization ?? order.buyer_organization).trim();
     const specialNeeds = (attendee?.special_needs ?? order.special_needs ?? "").trim().slice(0, 300);
     const ticketUuid = crypto.randomUUID();
-    const shortHex = ticketUuid.replace(/-/g, "").slice(0, 6).toUpperCase();
-    const ticketCode = `AJ-${prefix}-${shortHex}`;
+    const ticketCode = `AJ-${prefix}-${randomHex(4).toUpperCase()}`;
     const qrSignature = await signTicketPayload(ticketUuid, order.category_code, qrSecret);
 
     statements.push(
@@ -810,7 +809,7 @@ export async function issueManualTicket(
 
   const ticketUuid = crypto.randomUUID();
   const prefix = prefixForCategory(category.code);
-  const ticketCode = `AJ-${prefix}-${ticketUuid.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+  const ticketCode = `AJ-${prefix}-${randomHex(4).toUpperCase()}`;
   const qrSignature = await signTicketPayload(ticketUuid, category.code, qrSecret);
 
   try {

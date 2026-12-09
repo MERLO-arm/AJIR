@@ -13,6 +13,12 @@ export default defineConfig(async () => {
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: migrations,
+            ENVIRONMENT: "development",
+            CINETPAY_SANDBOX_SIMULATOR: "true",
+            REQUIRE_ADMIN_2FA: "false",
+            SESSION_SECRET: "vitest-ajir-session-secret-0123456789abcdef",
+            QR_SIGNING_SECRET: "vitest-ajir-qr-signing-secret-fedcba9876543210",
+            DOWNLOAD_SIGNING_SECRET: "vitest-ajir-download-secret-a1b2c3d4e5f60718",
           },
         },
       }),

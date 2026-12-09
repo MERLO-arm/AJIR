@@ -1,8 +1,15 @@
-# Secrets locaux Cloudflare Workers (ne jamais commiter .dev.vars)
+# Secrets et variables locales Cloudflare Workers (ne jamais commiter .dev.vars)
 # Copiez ce fichier vers .dev.vars pour le developpement local.
 
-SESSION_SECRET=change-me-dev-session-secret-min-32-chars
-QR_SIGNING_SECRET=change-me-dev-qr-signing-secret-min-32-chars
+ENVIRONMENT=development
+CINETPAY_SANDBOX_SIMULATOR=true
+REQUIRE_ADMIN_2FA=false
+SITE_BASE_URL=http://localhost:8787
+
+# Remplacez par 3 valeurs aleatoires distinctes (>= 32 caracteres) pour le dev local :
+SESSION_SECRET=local-dev-session-secret-replace-with-32-random-chars-01
+QR_SIGNING_SECRET=local-dev-qr-signing-secret-replace-with-32-random-chars-02
+DOWNLOAD_SIGNING_SECRET=local-dev-download-secret-replace-with-32-random-chars-03
 
 # CinetPay API 1.0 Aurore (laisser vide en mode simulateur local)
 CINETPAY_API_KEY=

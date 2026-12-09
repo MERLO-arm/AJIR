@@ -4,7 +4,7 @@
  */
 import { EVENT_META } from "../data/event";
 import { renderConfirmationEmailHtml } from "../views/email-template";
-import { buildSignedDownloadUrl, getQrSecret } from "./auth";
+import { buildSignedDownloadUrl, getDownloadSecret } from "./auth";
 import { logAudit, SUBTYPE_LABELS } from "./db";
 import { formatFcfa } from "./format";
 import { buildTicketsPdf } from "./pdf-badge";
@@ -32,6 +32,15 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function maskEmail(email: string): string {
+  const cleaned = (email || "").trim().toLowerCase();
+  const at = cleaned.indexOf("@");
+  if (at <= 0) return "***";
+  const local = cleaned.slice(0, at);
+  const domain = cleaned.slice(at + 1);
+  return `${local[0]}***@${domain}`;
+}
+
 export async function sendTicketsEmail(
   env: AppEnv,
   params: {
@@ -52,20 +61,20 @@ export async function sendTicketsEmail(
   const lang: "fr" | "en" = params.lang === "en" ? "en" : "fr";
   const firstTicket = params.tickets[0];
   const cleanBase = (env.SITE_BASE_URL || "").trim().replace(/\/+$/, "");
-  const qrSecret = getQrSecret(env);
+  const downloadSecret = getDownloadSecret(env);
 
   const downloadUrl = params.order
     ? await buildSignedDownloadUrl(
         cleanBase,
         `/billets/commande/${params.order.reference}/pdf`,
         params.order.reference,
-        qrSecret
+        downloadSecret
       )
     : await buildSignedDownloadUrl(
         cleanBase,
         `/billets/billet/${firstTicket.ticket_code}/pdf`,
         firstTicket.ticket_code,
-        qrSecret
+        downloadSecret
       );
 
   const qrUrl = `${cleanBase}/billets/pass/${firstTicket.ticket_code}/?sig=${firstTicket.qr_signature}`;
@@ -167,7 +176,7 @@ export async function sendTicketsEmail(
         console.info("[email:console-fallback]", {
           provider: "console",
           requestedProvider,
-          to: recipientEmail,
+          toMasked: maskEmail(recipientEmail),
           orderRef,
           ticketCount: params.tickets.length,
           hasPdf: Boolean(pdfBase64),
@@ -226,7 +235,7 @@ export async function sendTicketsEmail(
         console.info("[email:console-fallback]", {
           provider: "console",
           requestedProvider,
-          to: recipientEmail,
+          toMasked: maskEmail(recipientEmail),
           orderRef,
           ticketCount: params.tickets.length,
           hasPdf: Boolean(pdfBase64),
@@ -280,7 +289,7 @@ export async function sendTicketsEmail(
   } else {
     console.info("[email:console]", {
       provider: "console",
-      to: recipientEmail,
+      toMasked: maskEmail(recipientEmail),
       orderRef,
       ticketCount: params.tickets.length,
       hasPdf: Boolean(pdfBase64),

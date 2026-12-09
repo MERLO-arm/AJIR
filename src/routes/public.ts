@@ -16,7 +16,12 @@ import {
   SCHEDULE_ITEMS,
   SPEAKERS,
 } from "../data/event";
-import { getClientIp, rateLimit, setFlash } from "../lib/auth";
+import {
+  getClientIp,
+  rateLimit,
+  setFlash,
+  verifyTurnstileIfConfigured,
+} from "../lib/auth";
 import { randomHex } from "../lib/crypto";
 import { getPublicCategoriesAvailability, getSiteConfig, logAudit } from "../lib/db";
 import { formatFcfa, normalizeCmPhone, sanitizeForbiddenWords } from "../lib/format";
@@ -73,42 +78,6 @@ function normalizeEmail(raw: unknown): string {
 
 function isValidEmail(email: string): boolean {
   return email.length > 3 && email.length <= 254 && EMAIL_REGEX.test(email);
-}
-
-async function verifyTurnstileIfConfigured(
-  c: AppContext,
-  tokenRaw: unknown
-): Promise<boolean> {
-  const secret = (c.env.TURNSTILE_SECRET_KEY || "").trim();
-  if (!secret) return true;
-
-  const token = typeof tokenRaw === "string" ? tokenRaw.trim() : "";
-  if (!token) return false;
-
-  try {
-    const body = new URLSearchParams({
-      secret,
-      response: token,
-      remoteip: getClientIp(c),
-    });
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        signal: controller.signal,
-      });
-      if (!res.ok) return false;
-      const data = (await res.json()) as { success?: boolean };
-      return data.success === true;
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return false;
-  }
 }
 
 async function upsertLaunchSubscriber(
@@ -348,12 +317,14 @@ publicRoutes.get("/", async (c) => {
     getPublicCategoriesAvailability(c.env.DB),
   ]);
   const csrfToken = c.get("csrfToken") ?? "";
+  const cspNonce = c.get("cspNonce") ?? "";
   const flash = c.get("flash") ?? null;
 
   const html = renderHomePage({
     categories,
     siteConfig,
     csrfToken,
+    cspNonce,
     flash,
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
   });
@@ -509,11 +480,13 @@ publicRoutes.post("/", async (c) => {
 async function handlePrelaunchGet(c: AppContext) {
   const siteConfig = await resolveSiteConfig(c);
   const csrfToken = c.get("csrfToken") ?? "";
+  const cspNonce = c.get("cspNonce") ?? "";
   const flash = c.get("flash") ?? null;
 
   const content = renderPrelaunchPage({
     siteConfig,
     csrfToken,
+    cspNonce,
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
   });
 
@@ -522,6 +495,7 @@ async function handlePrelaunchGet(c: AppContext) {
     description: `Inscrivez-vous à la liste d'attente officielle pour la ${EVENT_META.title} du ${EVENT_META.date} à Douala.`,
     content,
     csrfToken,
+    cspNonce,
     flash,
     extraHead: PUBLIC_ASSETS_HEAD,
     darkSurface: false,
@@ -663,10 +637,12 @@ function allBodyStrings(raw: unknown): string[] {
 async function handleMembershipGet(c: AppContext) {
   const siteConfig = await resolveSiteConfig(c);
   const csrfToken = c.get("csrfToken") ?? "";
+  const cspNonce = c.get("cspNonce") ?? "";
   const flash = c.get("flash") ?? null;
 
   const content = renderMembershipFormPage({
     csrfToken,
+    cspNonce,
     siteConfig,
     siteBaseUrl: c.env.SITE_BASE_URL,
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
@@ -677,6 +653,7 @@ async function handleMembershipGet(c: AppContext) {
     description: `Formulaire officiel d'adhésion au mouvement AJIR Cameroun (${EVENT_META.fullName}). Membres, bénévoles, clubs universitaires et mentors.`,
     content,
     csrfToken,
+    cspNonce,
     flash,
     extraHead: PUBLIC_ASSETS_HEAD,
     darkSurface: false,
@@ -688,6 +665,7 @@ async function handleMembershipGet(c: AppContext) {
 async function handleMembershipPost(c: AppContext) {
   const siteConfig = await resolveSiteConfig(c);
   const csrfToken = c.get("csrfToken") ?? "";
+  const cspNonce = c.get("cspNonce") ?? "";
 
   const renderFormError = (
     errors: string[],
@@ -696,6 +674,7 @@ async function handleMembershipPost(c: AppContext) {
   ) => {
     const content = renderMembershipFormPage({
       csrfToken,
+      cspNonce,
       siteConfig,
       siteBaseUrl: c.env.SITE_BASE_URL,
       turnstileSiteKey: c.env.TURNSTILE_SITE_KEY,
@@ -707,6 +686,7 @@ async function handleMembershipPost(c: AppContext) {
       description: `Formulaire officiel d'adhésion au mouvement AJIR Cameroun (${EVENT_META.fullName}).`,
       content,
       csrfToken,
+      cspNonce,
       extraHead: PUBLIC_ASSETS_HEAD,
       darkSurface: false,
     });
@@ -857,7 +837,7 @@ async function handleMembershipPost(c: AppContext) {
   let inserted: MembershipApplicationRecord | null = null;
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const reference = `AJIR-ADH-${randomHex(4).toUpperCase()}`;
+    const reference = `AJIR-ADH-${randomHex(6).toUpperCase()}`;
     try {
       const res = await c.env.DB.prepare(
         `INSERT INTO membership_applications (
@@ -955,6 +935,7 @@ async function handleMembershipPost(c: AppContext) {
     application: inserted,
     siteConfig,
     siteBaseUrl: c.env.SITE_BASE_URL,
+    cspNonce,
   });
 
   const confirmHtml = renderMinimalLayout({
@@ -962,6 +943,7 @@ async function handleMembershipPost(c: AppContext) {
     description: `Confirmation de votre candidature d'adhésion au mouvement AJIR Cameroun.`,
     content: confirmContent,
     csrfToken,
+    cspNonce,
     extraHead: PUBLIC_ASSETS_HEAD,
     darkSurface: false,
   });
@@ -998,6 +980,7 @@ async function renderLegalRoute(c: AppContext, page: "cgv" | "mentions-legales")
     description: `${title} · ${EVENT_META.title} (${EVENT_META.date}).`,
     content,
     csrfToken,
+    cspNonce: c.get("cspNonce") ?? "",
     flash,
     siteConfig,
     extraHead: PUBLIC_ASSETS_HEAD,

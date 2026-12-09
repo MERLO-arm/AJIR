@@ -10,7 +10,7 @@
  *   POST /checkin/sync-offline
  */
 import { Hono } from "hono";
-import { getClientIp, getQrSecret, requireCheckin } from "../lib/auth";
+import { getClientIp, getQrSecret, rateLimit, requireCheckin } from "../lib/auth";
 import {
   logAudit,
   SUBTYPE_LABELS,
@@ -281,6 +281,7 @@ async function handleCheckinPage(c: AppContext) {
     title: "Contrôle d'Accès QR · AJIR Cameroun",
     content,
     csrfToken,
+    cspNonce: c.get("cspNonce"),
     flash,
     extraHead: CHECKIN_EXTRA_HEAD,
     extraScripts:
@@ -291,6 +292,18 @@ async function handleCheckinPage(c: AppContext) {
 }
 
 async function handleCheckinVerify(c: AppContext) {
+  const rl = await rateLimit(c, "checkin_verify", 120, 60);
+  if (!rl.allowed) {
+    return c.json(
+      {
+        result: "INVALID",
+        title: "TROP DE REQUÊTES",
+        message: "Limite de scan dépassée. Patientez quelques secondes.",
+      },
+      429
+    );
+  }
+
   const sess = c.get("adminSession")!;
   let rawCode = "";
   const ct = (c.req.header("Content-Type") || "").toLowerCase();

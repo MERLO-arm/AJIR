@@ -19,8 +19,32 @@ import { ticketingRoutes } from "./routes/ticketing";
 import { renderPublicLayout } from "./views/layout";
 import type { AppContext, AppEnv, AppVariables, FlashMessage, SiteConfigRecord } from "./types";
 
-const HTML_CSP =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; frame-src https://maps.google.com https://www.google.com https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+function generateCspNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function buildHtmlCsp(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "frame-src https://maps.google.com https://www.google.com https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join("; ");
+}
 
 function isHttpsRequest(c: AppContext): boolean {
   try {
@@ -37,13 +61,15 @@ function applySecurityHeaders(c: AppContext, response: Response): Response {
   const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
   const isHtml = contentType.includes("text/html");
 
+  const cspNonce = (c.get("cspNonce") as string | undefined) || generateCspNonce();
+
   const setAll = (headers: Headers): void => {
     headers.set("X-Frame-Options", "DENY");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
     if (isHtml) {
-      headers.set("Content-Security-Policy", HTML_CSP);
+      headers.set("Content-Security-Policy", buildHtmlCsp(cspNonce));
     }
     if (isProd && isHttps) {
       headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
@@ -105,6 +131,7 @@ function renderStatusCardHtml(opts: {
 const app = new Hono<{ Bindings: AppEnv; Variables: AppVariables }>({ strict: false });
 
 app.use("*", async (c, next) => {
+  c.set("cspNonce", generateCspNonce());
   await next();
   if (c.res) {
     c.res = applySecurityHeaders(c, c.res);
@@ -143,6 +170,7 @@ app.notFound((c) => {
       icon: "alert-triangle",
     }),
     csrfToken,
+    cspNonce: (c.get("cspNonce") as string | undefined) ?? "",
     flash,
     siteConfig,
     showAiAssistant: true,
@@ -196,6 +224,7 @@ app.onError((err, c) => {
         icon: "x-circle",
       }),
       csrfToken,
+      cspNonce: (c.get("cspNonce") as string | undefined) ?? "",
       flash,
       siteConfig,
       showAiAssistant: false,
