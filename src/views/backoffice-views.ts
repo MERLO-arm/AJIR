@@ -170,7 +170,7 @@ export function renderLoginView(params: {
   return `<div class="min-h-[82vh] bg-[#F6F1E7] flex items-center justify-center px-4 py-14">
   <div class="max-w-md w-full bg-white rounded-2xl shadow-md border border-[#E2DACB] p-8 space-y-6">
     <div class="text-center space-y-2.5 flex flex-col items-center">
-      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-9 w-auto object-contain mx-auto">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-12 w-auto object-contain mx-auto">
       <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FBF4E4] border border-[#E3C58A] text-[11px] font-bold uppercase tracking-wider text-[#85601A]">
         <span class="w-1.5 h-1.5 rounded-full bg-[#B8862B]"></span>
         Accès restreint · Gouvernance 3 Admins
@@ -244,7 +244,7 @@ export function render2faView(params: {
   return `<div class="min-h-[82vh] bg-[#F6F1E7] flex items-center justify-center px-4 py-14">
   <div class="max-w-md w-full bg-white rounded-2xl shadow-md border border-[#E2DACB] p-8 space-y-5">
     <div class="text-center space-y-2 flex flex-col items-center">
-      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-9 w-auto object-contain mx-auto">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-12 w-auto object-contain mx-auto">
       <span class="inline-block px-3 py-1 rounded-full bg-[#FBF4E4] border border-[#E3C58A] text-[#85601A] text-[11px] font-bold uppercase tracking-wider">
         Sécurité TOTP
       </span>

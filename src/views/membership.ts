@@ -278,11 +278,8 @@ export function renderMembershipFormPage(params: MembershipFormPageParams): stri
     </div>
     <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-11">
       <div class="flex items-center justify-between gap-4 mb-7">
-        <a href="/" class="inline-flex flex-col items-start leading-none" aria-label="AJIR Cameroun — Accueil">
-          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-7 sm:h-8 w-auto object-contain">
-          <span class="mt-0.5 text-[9.5px] sm:text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
-            CAMEROUN
-          </span>
+        <a href="/" class="inline-flex items-center" aria-label="AJIR Cameroun — Accueil">
+          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-10 sm:h-11 w-auto object-contain">
         </a>
         <a href="/" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold text-[#E7ECF2] transition">
           ${lucideIcon("arrow-left", 14)}
@@ -628,11 +625,8 @@ export function renderMembershipConfirmationPage(params: MembershipConfirmationP
   <div class="max-w-2xl mx-auto space-y-6">
     <!-- Top Brand -->
     <div class="flex items-center justify-between">
-      <a href="/" class="inline-flex flex-col items-start leading-none" aria-label="AJIR Cameroun">
-        <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-7 w-auto object-contain">
-        <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#85601A] uppercase leading-none">
-          CAMEROUN
-        </span>
+      <a href="/" class="inline-flex items-center" aria-label="AJIR Cameroun">
+        <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-10 w-auto object-contain">
       </a>
       <a href="/" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14324A] hover:text-[#85601A] transition">
         ${lucideIcon("arrow-left", 14)}

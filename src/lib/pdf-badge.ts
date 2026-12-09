@@ -326,22 +326,15 @@ function drawTicketRecto(
     color: COLOR_GOLD,
   });
 
-  // Official AJIR wordmark (embedded PNG when ASSETS available, vector fallback matching horizontal lockup)
+  // Official AJIR Cameroun wordmark (embedded PNG when ASSETS available, vector fallback matching horizontal lockup)
   if (brandLogoDark) {
-    const logoH = 18;
+    const logoH = 26;
     const logoW = (brandLogoDark.width / brandLogoDark.height) * logoH;
     page.drawImage(brandLogoDark, {
       x: margin,
-      y: A6_HEIGHT - 34,
+      y: A6_HEIGHT - 38,
       width: logoW,
       height: logoH,
-    });
-    page.drawText(pdfSafe("CAMEROUN", fonts), {
-      x: margin + logoW + 6,
-      y: A6_HEIGHT - 27,
-      size: 7.5,
-      font: fonts.sansSemiBold,
-      color: COLOR_GOLD_LIGHT,
     });
   } else {
     page.drawText(pdfSafe("AJIR", fonts), {

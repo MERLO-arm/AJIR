@@ -36,10 +36,12 @@ export const checkinRoutes = new Hono<{
 }>();
 
 const SERVICE_WORKER_JS = `/* AJIR Cameroun 2027 — Service Worker Contrôle d'Accès Jour J */
-const CACHE_NAME = "ajir-checkin-v3";
+const CACHE_NAME = "ajir-checkin-v4";
 const PRECACHE_URLS = [
   "/checkin/",
   "/css/app.css",
+  "/favicon.svg",
+  "/favicon.ico",
   "/img/brand/ajir-icon.png",
   "/img/brand/ajir-logo-dark.png",
   "/js/html5-qrcode.min.js",
@@ -145,11 +147,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static CSS / JS / SVG assets
+  // Cache-first for static CSS / JS / SVG / brand assets
   if (
     url.pathname.startsWith("/css/") ||
     url.pathname.startsWith("/js/") ||
+    url.pathname.startsWith("/img/brand/") ||
     url.pathname === "/favicon.svg" ||
+    url.pathname === "/favicon.ico" ||
     url.pathname === "/checkin/manifest.webmanifest"
   ) {
     event.respondWith(
@@ -183,7 +187,7 @@ const MANIFEST_JSON = JSON.stringify(
     icons: [
       {
         src: "/img/brand/ajir-icon.png",
-        sizes: "172x172",
+        sizes: "256x256",
         type: "image/png",
         purpose: "any",
       },

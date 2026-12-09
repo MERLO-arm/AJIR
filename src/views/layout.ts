@@ -148,8 +148,10 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="csrf-token" content="${csrf}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/brand/ajir-icon.png">
-  <link rel="apple-touch-icon" href="/img/brand/ajir-icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:image" content="/img/brand/ajir-opengraph.jpg">
   ${GOOGLE_FONTS_LINK}
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/htmx.min.js" defer></script>
@@ -160,11 +162,8 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
   <header class="bg-[#0E2436] border-b border-white/10 sticky top-0 z-40 shadow-md relative">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[72px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
       <!-- Brand Logo -->
-      <a href="/" class="inline-flex flex-col items-start leading-none group shrink-0" aria-label="AJIR Cameroun — Accueil">
-        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
-        <span class="mt-0.5 text-[9px] sm:text-[10px] font-raleway font-bold uppercase tracking-[0.22em] text-[#E3C58A] leading-none">
-          CAMEROUN
-        </span>
+      <a href="/" class="inline-flex items-center group shrink-0" aria-label="AJIR Cameroun — Accueil">
+        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-9 sm:h-10 w-auto object-contain">
       </a>
 
       <!-- Center Navigation -->
@@ -214,11 +213,8 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
   <footer class="bg-[#091926] text-[#E7ECF2] text-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-4 gap-10">
       <div class="space-y-4">
-        <div class="inline-flex flex-col items-start leading-none">
-          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-7 w-auto object-contain">
-          <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
-            CAMEROUN
-          </span>
+        <div class="inline-flex items-center">
+          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-10 sm:h-11 w-auto object-contain">
         </div>
         <p class="text-[#CBD5E1] text-xs leading-relaxed">
           ${escapeHtml(EVENT_META.fullName)}. Conférence inaugurale du
@@ -334,8 +330,9 @@ export function renderMinimalLayout(options: MinimalLayoutOptions): string {
   ${options.description ? `<meta name="description" content="${escapeHtml(options.description)}">` : ""}
   <meta name="csrf-token" content="${csrf}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/brand/ajir-icon.png">
-  <link rel="apple-touch-icon" href="/img/brand/ajir-icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   ${GOOGLE_FONTS_LINK}
   <link rel="stylesheet" href="/css/app.css">
   ${options.extraHead ?? ""}
@@ -468,8 +465,9 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
   <title>${escapeHtml(options.title)}</title>
   <meta name="csrf-token" content="${csrf}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/brand/ajir-icon.png">
-  <link rel="apple-touch-icon" href="/img/brand/ajir-icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   ${GOOGLE_FONTS_LINK}
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/htmx.min.js" defer></script>
@@ -489,11 +487,8 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
     <div>
       <!-- Brand Header -->
       <div class="h-[68px] px-5 flex items-center justify-between gap-2 border-b border-[#EDE7DA]">
-        <a href="/backoffice/" class="inline-flex flex-col items-start leading-none min-w-0" aria-label="AJIR Cameroun — Back-Office">
-          <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-6 w-auto object-contain">
-          <span class="mt-0.5 text-[9.5px] font-brand font-bold tracking-[0.2em] text-[#85601A] uppercase leading-none truncate">
-            CAMEROUN · 2027
-          </span>
+        <a href="/backoffice/" class="inline-flex items-center min-w-0" aria-label="AJIR Cameroun — Back-Office">
+          <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-9 w-auto object-contain">
         </a>
         <button
           type="button"

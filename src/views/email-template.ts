@@ -335,7 +335,7 @@ export function renderConfirmationEmailHtml(data: EmailTemplateData): string {
           <!-- HEADER TITLE -->
           <tr>
             <td align="center" style="padding: 32px 20px 8px 20px;">
-              <img src="${brandLogoUrl}" alt="AJIR" height="36" style="display: block; height: 36px; width: auto; margin: 0 auto 10px auto; border: 0;" />
+              <img src="${brandLogoUrl}" alt="AJIR Cameroun" height="48" style="display: block; height: 48px; width: auto; margin: 0 auto 10px auto; border: 0;" />
               <h1 style="color: #FFFFFF; font-size: 24px; font-weight: 700; margin: 0; font-family: ${serifStack}; letter-spacing: -0.3px;">
                 <span style="color: #E3C58A;">AJIR</span> ${headerTitle}
               </h1>

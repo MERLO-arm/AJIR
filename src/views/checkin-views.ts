@@ -84,7 +84,7 @@ export function renderCheckinPage(params: {
   <header class="bg-[#0E2436] text-white border-b-4 border-[#B8862B] px-4 py-3 sticky top-0 z-30 shadow-sm">
     <div class="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-7 w-auto object-contain shrink-0">
+        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-10 w-auto object-contain shrink-0">
         <div class="min-w-0">
           <div class="font-display font-bold text-sm sm:text-base tracking-wide text-white leading-tight uppercase">
             CONTRÔLE D'ACCÈS — JOUR J

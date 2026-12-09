@@ -383,8 +383,10 @@ export function renderHomePage(params: HomePageParams): string {
   )} au ${escapeHtml(EVENT_META.venue)}. 400 participants, 6 heures, 26 entreprises.">
   <meta name="csrf-token" content="${csrf}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/brand/ajir-icon.png">
-  <link rel="apple-touch-icon" href="/img/brand/ajir-icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:image" content="/img/brand/ajir-opengraph.jpg">
   ${GOOGLE_FONTS_LINK}
   <link rel="stylesheet" href="/css/app.css">
   ${turnstileScriptHead}
@@ -394,11 +396,8 @@ export function renderHomePage(params: HomePageParams): string {
   <!-- ==================== FIXED HEADER (Transparent -> #0E2436 on Scroll) ==================== -->
   <header id="teHeader" class="te-header flex items-center">
     <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-      <a href="#hero" class="inline-flex flex-col items-start leading-none shrink-0" aria-label="AJIR Cameroun — Accueil">
-        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
-        <span class="mt-0.5 text-[9px] sm:text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
-          CAMEROUN
-        </span>
+      <a href="#hero" class="inline-flex items-center shrink-0" aria-label="AJIR Cameroun — Accueil">
+        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-9 sm:h-10 w-auto object-contain">
       </a>
 
       <nav class="hidden xl:flex items-center gap-5" aria-label="Navigation principale">
@@ -1088,11 +1087,8 @@ export function renderHomePage(params: HomePageParams): string {
   <footer id="footer" class="bg-[#091926] text-[#E7ECF2] text-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
       <div class="space-y-4">
-        <div class="inline-flex flex-col items-start leading-none">
-          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-7 w-auto object-contain">
-          <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
-            CAMEROUN
-          </span>
+        <div class="inline-flex items-center">
+          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR Cameroun" class="h-10 sm:h-11 w-auto object-contain">
         </div>
         <p class="text-xs text-[#CBD5E1] leading-relaxed">
           ${escapeHtml(EVENT_META.fullName)} — Plateforme panafricaine à but non lucratif.
@@ -1415,11 +1411,8 @@ export function renderPrelaunchPage(params: PrelaunchPageParams): string {
 
   <div class="relative z-10 w-full max-w-xl text-center space-y-6">
     <!-- Brand Mark -->
-    <a href="/" class="inline-flex flex-col items-start leading-none" aria-label="AJIR Cameroun">
-      <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-7 sm:h-8 w-auto object-contain">
-      <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#85601A] uppercase leading-none">
-        CAMEROUN
-      </span>
+    <a href="/" class="inline-flex items-center justify-center" aria-label="AJIR Cameroun">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-10 sm:h-12 w-auto object-contain">
     </a>
 
     <div class="space-y-3">

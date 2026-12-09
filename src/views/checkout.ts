@@ -559,9 +559,8 @@ export function renderCheckoutPage(props: CheckoutPageProps): string {
   const content = `<!-- Minimal Distraction-Free Checkout Header: Logo + Retour only -->
 <header class="bg-white/95 backdrop-blur-md border-b border-[#E2DACB] sticky top-0 z-40">
   <div class="ajir-checkout-header-inner">
-    <a href="/" style="text-decoration: none;" class="inline-flex flex-col items-start justify-center leading-none min-h-[44px] group" aria-label="AJIR Cameroun — Accueil">
-      <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-6 w-auto object-contain">
-      <span class="mt-0.5 text-[9.5px] font-display font-bold tracking-[0.22em] text-[#85601A] uppercase leading-none">CAMEROUN</span>
+    <a href="/" style="text-decoration: none;" class="inline-flex items-center min-h-[44px] group" aria-label="AJIR Cameroun — Accueil">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-9 sm:h-10 w-auto object-contain">
     </a>
     <a href="/" style="text-decoration: none;" class="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-xs font-semibold text-[#56626E] hover:text-[#1C2833] transition">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
@@ -1039,8 +1038,9 @@ export function renderEmailPreviewPage(params: {
   <title>Aperçu e-mail de confirmation — AJIR Cameroun 2027</title>
   <meta name="csrf-token" content="${csrf}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/brand/ajir-icon.png">
-  <link rel="apple-touch-icon" href="/img/brand/ajir-icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -1050,9 +1050,8 @@ export function renderEmailPreviewPage(params: {
   <div class="bg-white border-b border-[#E2DACB] px-4 py-3.5">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <a href="/" class="inline-flex flex-col items-start justify-center leading-none min-h-[44px]" aria-label="Accueil AJIR">
-          <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-5 w-auto object-contain">
-          <span class="mt-0.5 text-[9px] font-display font-bold tracking-[0.22em] uppercase text-[#85601A] leading-none">CAMEROUN</span>
+        <a href="/" class="inline-flex items-center min-h-[44px]" aria-label="Accueil AJIR Cameroun">
+          <img src="/img/brand/ajir-logo-light.png" alt="AJIR Cameroun" class="h-8 w-auto object-contain">
         </a>
         <div class="border-l border-[#E2DACB] pl-3">
           <div class="text-[11px] font-bold uppercase tracking-wider text-[#85601A]">Aperçu e-mail</div>
