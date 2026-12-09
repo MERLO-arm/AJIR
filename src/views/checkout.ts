@@ -548,12 +548,9 @@ export function renderCheckoutPage(props: CheckoutPageProps): string {
   const content = `<!-- Minimal Distraction-Free Checkout Header: Logo + Retour only -->
 <header class="bg-white/95 backdrop-blur-md border-b border-[#E2DACB] sticky top-0 z-40">
   <div class="ajir-checkout-header-inner">
-    <a href="/" style="text-decoration: none;" class="inline-flex items-center gap-2.5 min-h-[44px] group" aria-label="AJIR Cameroun — Accueil">
-      <img src="/img/brand/ajir-icon.png" alt="" width="32" height="32" class="w-8 h-8 rounded-lg shadow-xs shrink-0" aria-hidden="true">
-      <span class="inline-flex items-center gap-1.5">
-        <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-5 w-auto object-contain">
-        <span class="font-display font-bold text-xs tracking-[0.14em] text-[#85601A] uppercase">CAMEROUN</span>
-      </span>
+    <a href="/" style="text-decoration: none;" class="inline-flex flex-col items-start justify-center leading-none min-h-[44px] group" aria-label="AJIR Cameroun — Accueil">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-6 w-auto object-contain">
+      <span class="mt-0.5 text-[9.5px] font-display font-bold tracking-[0.22em] text-[#85601A] uppercase leading-none">CAMEROUN</span>
     </a>
     <a href="/" style="text-decoration: none;" class="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-xs font-semibold text-[#56626E] hover:text-[#1C2833] transition">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
@@ -1035,10 +1032,9 @@ export function renderEmailPreviewPage(params: {
   <div class="bg-white border-b border-[#E2DACB] px-4 py-3.5">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <a href="/" class="inline-flex items-center gap-2 min-h-[44px]" aria-label="Accueil AJIR">
-          <img src="/img/brand/ajir-icon.png" alt="" width="32" height="32" class="w-8 h-8 rounded-lg shadow-xs shrink-0" aria-hidden="true">
+        <a href="/" class="inline-flex flex-col items-start justify-center leading-none min-h-[44px]" aria-label="Accueil AJIR">
           <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-5 w-auto object-contain">
-          <span class="font-display font-bold text-xs tracking-[0.14em] uppercase text-[#85601A]">CAMEROUN</span>
+          <span class="mt-0.5 text-[9px] font-display font-bold tracking-[0.22em] uppercase text-[#85601A] leading-none">CAMEROUN</span>
         </a>
         <div class="border-l border-[#E2DACB] pl-3">
           <div class="text-[11px] font-bold uppercase tracking-wider text-[#85601A]">Aperçu e-mail</div>

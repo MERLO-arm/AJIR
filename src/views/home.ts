@@ -387,16 +387,15 @@ export function renderHomePage(params: HomePageParams): string {
   <link rel="stylesheet" href="/css/app.css">
   ${turnstileScriptHead}
 </head>
-<body class="bg-white text-[#1C2833] antialiased selection:bg-[#B8862B]/20">
+<body class="bg-white text-[#1C2833] antialiased overflow-x-hidden selection:bg-[#B8862B]/20">
 
   <!-- ==================== FIXED HEADER (Transparent -> #0E2436 on Scroll) ==================== -->
   <header id="teHeader" class="te-header flex items-center">
-    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-      <a href="#hero" class="flex items-center gap-2.5 shrink-0" aria-label="AJIR Cameroun — Accueil">
-        <img src="/img/brand/ajir-icon.png" alt="" width="36" height="36" class="w-9 h-9 rounded-lg shadow-md shrink-0" aria-hidden="true">
-        <span class="inline-flex items-center gap-2 whitespace-nowrap">
-          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
-          <span class="font-raleway font-extrabold text-sm sm:text-base tracking-[0.14em] text-[#E3C58A] uppercase">CAMEROUN</span>
+    <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+      <a href="#hero" class="inline-flex flex-col items-start leading-none shrink-0" aria-label="AJIR Cameroun — Accueil">
+        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
+        <span class="mt-0.5 text-[9px] sm:text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
+          CAMEROUN
         </span>
       </a>
 
@@ -412,15 +411,15 @@ export function renderHomePage(params: HomePageParams): string {
         <a href="#contact" class="te-nav-link" data-section="contact">Contact</a>
       </nav>
 
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <a href="/billets/retrouver/" class="hidden 2xl:inline-flex whitespace-nowrap text-xs font-semibold text-[#E7ECF2] hover:text-white transition px-2">
           Mon billet
         </a>
-        <a href="/billets/acheter/" class="inline-flex items-center whitespace-nowrap px-5 py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] border-2 border-[#B8862B] hover:border-[#9E7121] text-[#0E2436] font-raleway font-bold text-xs sm:text-sm transition shadow-sm">
+        <a href="/billets/acheter/" class="inline-flex items-center whitespace-nowrap px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] border-2 border-[#B8862B] hover:border-[#9E7121] text-[#0E2436] font-raleway font-bold text-xs sm:text-sm transition shadow-sm">
           Prendre un billet
         </a>
-        <button type="button" id="mobileMenuBtn" class="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/25 text-white hover:border-[#E3C58A] cursor-pointer transition" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu">
-          ${lucideIcon("menu", 20)}
+        <button type="button" id="mobileMenuBtn" class="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg bg-white/10 border border-white/30 text-white hover:border-[#E3C58A] cursor-pointer transition shrink-0" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobileMenu">
+          ${lucideIcon("menu", 22)}
         </button>
       </div>
     </div>
@@ -455,9 +454,9 @@ export function renderHomePage(params: HomePageParams): string {
     <span id="intro" class="sr-only">Accueil</span>
     <div class="absolute inset-0 bg-[#0E2436]/82"></div>
     <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-24 pb-16 flex flex-col items-center">
-      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-[11px] font-raleway font-bold uppercase tracking-[0.2em] text-[#E7ECF2] mb-6">
-        <span class="w-2 h-2 rounded-full bg-[#B8862B]"></span>
-        ${escapeHtml(EVENT_META.fullName)}
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-[10px] sm:text-[11px] font-raleway font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#E7ECF2] mb-6 max-w-full">
+        <span class="w-2 h-2 rounded-full bg-[#B8862B] shrink-0"></span>
+        <span>${escapeHtml(EVENT_META.fullName)}</span>
       </div>
 
       <h1 class="font-raleway font-semibold text-white uppercase tracking-tight leading-[1.15] text-4xl sm:text-5xl lg:text-[56px]">
@@ -1087,10 +1086,11 @@ export function renderHomePage(params: HomePageParams): string {
   <footer id="footer" class="bg-[#091926] text-[#E7ECF2] text-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
       <div class="space-y-4">
-        <div class="flex items-center gap-2.5">
-          <img src="/img/brand/ajir-icon.png" alt="" width="32" height="32" class="w-8 h-8 rounded-lg shadow-sm shrink-0" aria-hidden="true">
-          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
-          <span class="font-raleway font-extrabold text-sm tracking-[0.14em] text-[#E3C58A] uppercase">CAMEROUN</span>
+        <div class="inline-flex flex-col items-start leading-none">
+          <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-7 w-auto object-contain">
+          <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
+            CAMEROUN
+          </span>
         </div>
         <p class="text-xs text-[#CBD5E1] leading-relaxed">
           ${escapeHtml(EVENT_META.fullName)} — Plateforme panafricaine à but non lucratif.
@@ -1156,68 +1156,44 @@ export function renderHomePage(params: HomePageParams): string {
     </div>
   </footer>
 
-  <!-- ==================== OFFICIAL VIDEO & MANIFESTO LIGHTBOX MODAL (#videoModal) ==================== -->
-  <div id="videoModal" class="hidden fixed inset-0 z-50 bg-[#0E2436]/90 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-[#0E2436] border border-[#E3C58A]/35 rounded-2xl max-w-4xl w-full p-6 sm:p-8 text-white relative shadow-2xl my-auto">
-      <button type="button" id="closeManifestoBtn" aria-label="Fermer" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/10 hover:bg-[#B8862B] text-white hover:text-[#0E2436] flex items-center justify-center text-lg font-bold cursor-pointer transition">&times;</button>
-
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-        <!-- Official Video Player (Square 1:1 MP4) -->
-        <div class="md:col-span-6 flex flex-col items-center">
-          <div class="w-full max-w-[368px] aspect-square rounded-xl overflow-hidden bg-[#091926] border border-[#E3C58A]/30 shadow-xl">
-            <video
-              id="manifestoVideoPlayer"
-              src="/video/ajir-accueil.mp4"
-              poster="/img/conf-hero.jpg"
-              controls
-              playsinline
-              preload="metadata"
-              class="w-full h-full object-contain bg-[#091926]"
-            >
-              Votre navigateur ne supporte pas la lecture vidéo HTML5.
-              <a href="https://youtube.com/shorts/9uTyNg8zkf8" target="_blank" rel="noopener noreferrer" class="underline text-[#E3C58A]">Regarder sur YouTube</a>
-            </video>
-          </div>
-          <a
-            href="https://youtube.com/shorts/9uTyNg8zkf8"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E3C58A] hover:text-white transition"
-          >
-            ${lucideIcon("external-link", 14)}
-            <span>Ouvrir aussi sur YouTube Shorts</span>
-          </a>
+  <!-- ==================== OFFICIAL VIDEO LIGHTBOX MODAL (#videoModal) ==================== -->
+  <div id="videoModal" class="hidden fixed inset-0 z-50 bg-[#0E2436]/92 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-[#0E2436] border border-[#E3C58A]/35 rounded-2xl w-full max-w-[min(94vw,600px)] p-3 sm:p-5 text-white relative shadow-2xl my-auto flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3 px-1">
+        <div class="text-xs sm:text-sm font-raleway font-bold uppercase tracking-[0.16em] text-[#E3C58A] truncate">
+          Vidéo officielle · AJIR Cameroun 2027
         </div>
+        <button type="button" id="closeManifestoBtn" aria-label="Fermer la vidéo" class="w-9 h-9 rounded-full bg-white/10 hover:bg-[#B8862B] text-white hover:text-[#0E2436] flex items-center justify-center text-xl font-bold cursor-pointer transition shrink-0">&times;</button>
+      </div>
 
-        <!-- Manifesto Copy & CTA -->
-        <div class="md:col-span-6 space-y-4">
-          <div class="text-xs font-raleway font-bold uppercase tracking-[0.2em] text-[#E3C58A]">
-            Vidéo Officielle · Édition Inaugurale
-          </div>
-          <h3 class="font-raleway font-bold text-2xl text-white leading-snug">
-            De l'ambition à l'action — ${escapeHtml(EVENT_META.signatureFr)}
-          </h3>
-          <p class="text-sm text-[#E7ECF2] leading-relaxed">
-            L'AJIR veut faire de la jeunesse africaine (18–40 ans) un véritable acteur de création de richesse : propriétaire d'entreprises, d'actifs et partie prenante des décisions économiques. Notre règle d'or : <strong class="text-white">Se former avant d'investir</strong>, dans la transparence et la maîtrise des risques.
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div class="rounded-lg bg-white/5 border border-white/10 p-3">
-              <div class="font-raleway font-bold text-[#E3C58A] uppercase">Capital</div>
-              <p class="text-[#CBD5E1] mt-1">Épargne et investissement responsable.</p>
-            </div>
-            <div class="rounded-lg bg-white/5 border border-white/10 p-3">
-              <div class="font-raleway font-bold text-[#E3C58A] uppercase">Savoir</div>
-              <p class="text-[#CBD5E1] mt-1">Gestion financière et accompagnement.</p>
-            </div>
-            <div class="rounded-lg bg-white/5 border border-white/10 p-3">
-              <div class="font-raleway font-bold text-[#E3C58A] uppercase">Réseau</div>
-              <p class="text-[#CBD5E1] mt-1">Entreprises, institutions et mentors.</p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
-            <button type="button" id="closeManifestoBtn2" class="px-5 py-2.5 rounded-full border border-white/25 text-xs font-semibold text-white hover:border-[#E3C58A] cursor-pointer transition">Fermer</button>
-            <a href="/billets/acheter/" class="px-6 py-2.5 rounded-full bg-[#B8862B] hover:bg-[#9E7121] text-xs font-raleway font-bold text-[#0E2436] transition">Réserver ma place</a>
-          </div>
+      <div class="w-full max-w-[min(90vw,70vh,580px)] aspect-square mx-auto rounded-xl overflow-hidden bg-[#091926] border border-white/15 shadow-xl flex items-center justify-center">
+        <video
+          id="manifestoVideoPlayer"
+          src="/video/ajir-accueil.mp4"
+          poster="/img/conf-hero.jpg"
+          controls
+          playsinline
+          preload="metadata"
+          class="w-full h-full object-contain bg-[#091926]"
+        >
+          Votre navigateur ne supporte pas la lecture vidéo HTML5.
+          <a href="https://youtube.com/shorts/9uTyNg8zkf8" target="_blank" rel="noopener noreferrer" class="underline text-[#E3C58A]">Regarder sur YouTube</a>
+        </video>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5 px-1 pt-0.5">
+        <a
+          href="https://youtube.com/shorts/9uTyNg8zkf8"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E3C58A] hover:text-white transition"
+        >
+          ${lucideIcon("external-link", 14)}
+          <span>Ouvrir sur YouTube</span>
+        </a>
+        <div class="flex items-center gap-2">
+          <button type="button" id="closeManifestoBtn2" class="px-4 py-2 rounded-full border border-white/25 text-xs font-semibold text-white hover:border-[#E3C58A] cursor-pointer transition">Fermer</button>
+          <a href="/billets/acheter/" class="px-5 py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] text-xs font-raleway font-bold text-[#0E2436] transition">Réserver ma place</a>
         </div>
       </div>
     </div>
@@ -1436,11 +1412,10 @@ export function renderPrelaunchPage(params: PrelaunchPageParams): string {
 
   <div class="relative z-10 w-full max-w-xl text-center space-y-6">
     <!-- Brand Mark -->
-    <a href="/" class="inline-flex items-center gap-2.5" aria-label="AJIR Cameroun">
-      <img src="/img/brand/ajir-icon.png" alt="" width="40" height="40" class="w-10 h-10 rounded-xl shadow-sm shrink-0" aria-hidden="true">
-      <span class="inline-flex items-center gap-2">
-        <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
-        <span class="font-raleway font-extrabold text-sm sm:text-base tracking-[0.14em] text-[#85601A] uppercase">CAMEROUN</span>
+    <a href="/" class="inline-flex flex-col items-start leading-none" aria-label="AJIR Cameroun">
+      <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-7 sm:h-8 w-auto object-contain">
+      <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#85601A] uppercase leading-none">
+        CAMEROUN
       </span>
     </a>
 

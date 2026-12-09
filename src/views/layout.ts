@@ -151,22 +151,16 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
   <script src="/js/htmx.min.js" defer></script>
   ${options.extraHead ?? ""}
 </head>
-<body class="min-h-screen flex flex-col bg-white text-[#1C2833] antialiased selection:bg-[#B8862B]/20">
+<body class="min-h-screen flex flex-col bg-white text-[#1C2833] antialiased overflow-x-hidden selection:bg-[#B8862B]/20">
   <!-- Solid Deep-Navy Header for Subpages -->
   <header class="bg-[#0E2436] border-b border-white/10 sticky top-0 z-40 shadow-md relative">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-4">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[72px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
       <!-- Brand Logo -->
-      <a href="/" class="flex items-center gap-2.5 group shrink-0" aria-label="AJIR Cameroun — Accueil">
-        <img src="/img/brand/ajir-icon.png" alt="" width="36" height="36" class="w-9 h-9 rounded-lg shadow-sm shrink-0" aria-hidden="true">
-        <div>
-          <div class="flex items-center gap-1.5 leading-none">
-            <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-5 sm:h-6 w-auto object-contain">
-            <span class="font-raleway font-extrabold text-xs sm:text-sm tracking-[0.14em] text-[#E3C58A] uppercase">CAMEROUN</span>
-          </div>
-          <div class="text-[10px] font-semibold uppercase tracking-widest text-[#CBD5E1] mt-1">
-            ${escapeHtml(EVENT_META.date)} · ${escapeHtml(EVENT_META.venue)}
-          </div>
-        </div>
+      <a href="/" class="inline-flex flex-col items-start leading-none group shrink-0" aria-label="AJIR Cameroun — Accueil">
+        <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-6 sm:h-7 w-auto object-contain">
+        <span class="mt-0.5 text-[9px] sm:text-[10px] font-raleway font-bold uppercase tracking-[0.22em] text-[#E3C58A] leading-none">
+          CAMEROUN
+        </span>
       </a>
 
       <!-- Center Navigation -->
@@ -175,22 +169,22 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
       </nav>
 
       <!-- Right Action Buttons -->
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <a href="/billets/retrouver/" class="hidden sm:inline-flex whitespace-nowrap items-center text-xs font-semibold text-[#CBD5E1] hover:text-white transition px-2">
           Mon billet
         </a>
-        <a href="/billets/acheter/" class="inline-flex whitespace-nowrap items-center gap-2 px-5 py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] border-2 border-[#B8862B] hover:border-[#9E7121] text-[#0E2436] text-xs sm:text-sm font-raleway font-bold transition shadow-xs">
+        <a href="/billets/acheter/" class="inline-flex whitespace-nowrap items-center gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#B8862B] hover:bg-[#9E7121] border-2 border-[#B8862B] hover:border-[#9E7121] text-[#0E2436] text-xs sm:text-sm font-raleway font-bold transition shadow-xs">
           Prendre un billet
         </a>
         <button
           type="button"
           id="ajir-mobile-menu-btn"
-          class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/25 text-white hover:border-[#E3C58A] cursor-pointer transition"
-          aria-label="Menu"
+          class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg bg-white/10 border border-white/30 text-white hover:border-[#E3C58A] cursor-pointer transition shrink-0"
+          aria-label="Ouvrir le menu"
           aria-expanded="false"
           aria-controls="ajir-mobile-drawer"
         >
-          ${lucideIcon("menu", 20)}
+          ${lucideIcon("menu", 22)}
         </button>
       </div>
     </div>
@@ -216,9 +210,11 @@ export function renderPublicLayout(options: PublicLayoutOptions): string {
   <footer class="bg-[#091926] text-[#E7ECF2] text-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-4 gap-10">
       <div class="space-y-4">
-        <div class="flex items-center gap-2.5">
+        <div class="inline-flex flex-col items-start leading-none">
           <img src="/img/brand/ajir-logo-dark.png" alt="AJIR" class="h-7 w-auto object-contain">
-          <span class="font-raleway font-extrabold text-sm tracking-[0.14em] text-[#E3C58A] uppercase">CAMEROUN</span>
+          <span class="mt-0.5 text-[10px] font-raleway font-bold tracking-[0.22em] text-[#E3C58A] uppercase leading-none">
+            CAMEROUN
+          </span>
         </div>
         <p class="text-[#CBD5E1] text-xs leading-relaxed">
           ${escapeHtml(EVENT_META.fullName)}. Conférence inaugurale du
@@ -480,17 +476,11 @@ export function renderBackofficeLayout(options: BackofficeLayoutOptions): string
     <div>
       <!-- Brand Header -->
       <div class="h-[68px] px-5 flex items-center justify-between gap-2 border-b border-[#EDE7DA]">
-        <a href="/backoffice/" class="flex items-center gap-2.5 min-w-0" aria-label="AJIR Cameroun — Back-Office">
-          <img src="/img/brand/ajir-icon.png" alt="" width="36" height="36" class="w-9 h-9 rounded-lg shadow-xs shrink-0" aria-hidden="true">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 leading-none">
-              <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-5 w-auto object-contain">
-              <span class="font-brand text-[11px] font-bold tracking-[0.14em] text-[#85601A] uppercase truncate">CAMEROUN</span>
-            </div>
-            <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#56626E] mt-1">
-              Supervision · 2027
-            </div>
-          </div>
+        <a href="/backoffice/" class="inline-flex flex-col items-start leading-none min-w-0" aria-label="AJIR Cameroun — Back-Office">
+          <img src="/img/brand/ajir-logo-light.png" alt="AJIR" class="h-6 w-auto object-contain">
+          <span class="mt-0.5 text-[9.5px] font-brand font-bold tracking-[0.2em] text-[#85601A] uppercase leading-none truncate">
+            CAMEROUN · 2027
+          </span>
         </a>
         <button
           type="button"
