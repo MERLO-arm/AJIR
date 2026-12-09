@@ -93,7 +93,6 @@
       showSuggestions: false,
       input: "",
       isLoading: false,
-      isImproving: false,
       messages: [],
     };
 
@@ -101,12 +100,11 @@
       '<div id="ajirAiOuter" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 transition-all duration-500 ease-out opacity-0 translate-y-12 pointer-events-none">' +
         '<button type="button" id="ajirAiPillBtn" class="hidden rounded-full bg-[#0E2436]/95 backdrop-blur-md border border-[#B8862B]/60 text-xs font-medium text-white shadow-xl hover:scale-105 transition-all duration-300 px-4 py-2.5 inline-flex items-center gap-2 cursor-pointer">' +
           LUCIDE.sparklesLight +
-          '<span>Poser une question à l\'IA ' + escapeHtml(siteName) + '</span>' +
+          '<span>Poser une question · ' + escapeHtml(siteName) + '</span>' +
         '</button>' +
         '<div id="ajirAiDockCard" class="w-[calc(100vw-28px)] sm:w-[540px] max-w-[560px] rounded-2xl bg-white/95 backdrop-blur-md border border-[#B8862B]/40 shadow-[0_16px_50px_rgba(14,36,54,0.22)] overflow-hidden">' +
           '<div class="bg-[#F6F1E7] border-b border-[#E2DACB] px-4 py-2.5 flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-2">' +
-              '<img src="/img/brand/ajir-icon.png" alt="" width="20" height="20" class="w-5 h-5 rounded-md shrink-0" aria-hidden="true">' +
               '<span class="w-2 h-2 rounded-full bg-[#2B6A4C] animate-pulse shrink-0"></span>' +
               '<span class="text-xs sm:text-[13px] font-semibold text-[#14324A]">Que recherchez-vous précisément ?</span>' +
             '</div>' +
@@ -131,20 +129,15 @@
               }).join("") +
             '</div>' +
           '</div>' +
-          '<form id="ajirAiForm" class="p-2 sm:p-2.5 flex items-center gap-1.5 sm:gap-2 bg-white">' +
+          '<form id="ajirAiForm" class="p-2 sm:p-2.5 flex items-center gap-2 bg-white">' +
             '<label for="ajirAiInput" class="sr-only">Votre question pour l\'assistant AJIR Cameroun</label>' +
             '<input type="text" id="ajirAiInput" maxlength="600" autocomplete="off" placeholder="Posez votre question (Pass, programme 6h, Krystal Palace, B2B...)" class="flex-1 min-w-0 bg-[#FAF7F0] border border-[#E2DACB] rounded-xl px-3 py-2 text-xs text-[#1C2833] placeholder:text-[#56626E] focus:border-[#B8862B] focus:bg-white focus:outline-none transition">' +
-            '<button type="button" id="ajirAiImproveBtn" title="Afficher les questions rapides ou améliorer avec l\'IA" class="bg-[#F6F1E7] hover:bg-[#E2DACB]/70 border border-[#B8862B]/45 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-[#14324A] inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer">' +
-              '<span id="ajirAiImproveIcon">' + LUCIDE.sparklesGold + '</span>' +
-              '<span class="hidden sm:inline">Améliorer avec l\'IA</span>' +
-              '<span class="sm:hidden">IA</span>' +
-            '</button>' +
             '<button type="submit" id="ajirAiSendBtn" disabled aria-label="Envoyer" class="w-8 h-8 rounded-full bg-[#B8862B] hover:bg-[#9E7121] text-[#0E2436] flex items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed">' +
               LUCIDE.arrowUp +
             '</button>' +
           '</form>' +
           '<div class="px-3 pb-2 flex items-center justify-between text-[10px] text-[#56626E] bg-white">' +
-            '<span>Réponses générées par IA · ' + escapeHtml(siteName) + '</span>' +
+            '<span>Assistant · ' + escapeHtml(siteName) + '</span>' +
             '<a href="' + escapeHtml(primaryActionUrl) + '" class="text-[#85601A] hover:underline font-semibold">' +
               escapeHtml(primaryActionLabel) +
             '</a>' +
@@ -161,8 +154,6 @@
     var suggestionsDrawer = root.querySelector("#ajirAiSuggestionsDrawer");
     var formEl = root.querySelector("#ajirAiForm");
     var inputEl = root.querySelector("#ajirAiInput");
-    var improveBtn = root.querySelector("#ajirAiImproveBtn");
-    var improveIcon = root.querySelector("#ajirAiImproveIcon");
     var sendBtn = root.querySelector("#ajirAiSendBtn");
 
     function renderMessagesHtml() {
@@ -282,7 +273,6 @@
       suggestionsDrawer.classList.toggle("hidden", !state.showSuggestions);
       suggestionsDrawer.style.display = state.showSuggestions ? "block" : "none";
 
-      improveIcon.innerHTML = state.isImproving ? LUCIDE.rotateCw : LUCIDE.sparklesGold;
       sendBtn.disabled = !state.input.trim() || state.isLoading;
     }
 
@@ -432,51 +422,6 @@
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
       sendQuestion(state.input);
-    });
-
-    improveBtn.addEventListener("click", async function () {
-      var trimmed = state.input.trim();
-      if (!trimmed) {
-        state.showSuggestions = !state.showSuggestions;
-        syncUI(false);
-        return;
-      }
-      if (state.isImproving || state.isLoading) return;
-      state.isImproving = true;
-      syncUI(false);
-
-      var csrfToken = getCsrfToken();
-      var headers = {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      };
-      if (csrfToken) {
-        headers["X-CSRF-Token"] = csrfToken;
-      }
-
-      try {
-        var resp = await fetch(apiEndpoint, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: headers,
-          body: JSON.stringify({
-            mode: "improve",
-            text: trimmed,
-            _csrf: csrfToken,
-          }),
-        });
-        var data = await resp.json();
-        if (resp.ok && data && data.ok && data.improved_text) {
-          state.input = String(data.improved_text);
-          inputEl.value = state.input;
-          inputEl.focus();
-        }
-      } catch (_err) {
-        // Keep current input on error
-      } finally {
-        state.isImproving = false;
-        syncUI(false);
-      }
     });
 
     root.querySelectorAll(".ajir-sug-btn").forEach(function (btn) {
